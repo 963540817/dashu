@@ -4,7 +4,7 @@
 // @description:tw 推荐使用 暴力猴 使用，相对稳定一些。
 // @description:en 手机不推荐用脚本，建议直接使用app。
 // @copyright 2026-12-03
-// @version 20261202
+// @version 20261203
 // @author 江小白
 // @homepageURL https://gcore.jsdelivr.net/gh/963540817/dashu@master/1.txt
 // @icon https://greasyfork.s3.us-east-2.amazonaws.com/fzgc3knu3rtw0gbanqqug1gmpin9
