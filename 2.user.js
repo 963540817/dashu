@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         网页个人美化（多功能）
-// @description  跨浏览器滚动条美化/图片发光/选中/字体/加载进度/随机背景/网页加速；极速深色(无滤镜)·反色深色·护眼·自动深色·随机背景五选一；解除复制限制/图片圆角/懒加载/链接加强/段落间距/中文排版/锚点偏移/防横溢出/代码块/表格/灯箱/复制净化/链接清洗/控件统一；配置导入导出与预设。样式常驻 head 末位并注入影子根（共享一张构造样式表，不再逐根复制），不再被网页自带样式压掉；字体去掉阴影描边、自动跳过图标字形不再出豆腐块；全部分帧/按空闲时间片执行，深色初始化与图标扫描不再阻塞首屏。
+// @description  跨浏览器滚动条美化·滚动条完全隐藏/图片发光/选中与 mark 高亮/字体/加载进度/随机背景/网页加速；极速深色(无滤镜)·反色深色·护眼·自动深色·随机背景五选一；解除复制限制/图片圆角/图片占位/图片渐显/懒加载/链接与 abbr 加强/已访问变色/锚点偏移/防横溢出/表格(斑马纹+行悬停)/自动填充修正/免通知请求/免拼写检查/免页面震动/禁止下拉刷新/免离开确认/复制净化/链接清洗；配置导入导出与预设。会按环境自动裁剪：Firefox 等改不动滚动条的内核不显示滚动条相关项，手机端只保留字体美化/加载进度/已访问变色/禁止下拉刷新，预设方案也只在桌面端出现；样式常驻 head 末位并注入影子根（共享一张构造样式表，不再逐根复制），不再被网页自带样式压掉；字体去掉阴影描边、自动跳过图标字形不再出豆腐块；全部分帧/按空闲时间片执行，深色初始化与图标扫描不再阻塞首屏；同一份判断只算一次（背景/深色不再互相重复调用，样式面板 32 行共用一次配置读取），图片按批一次测量、图标伪元素结论按签名缓存、淡入只给真正进视野的图片挂透明层，不再成百上千张图各占一层合成层。
 // @author       江小白
-// @version      5
+// @version      6
 // @match        *://*/*
 // @grant        GM_setValue
 // @grant        GM_getValue
@@ -27,7 +27,7 @@
   if (docEl()) { try { docEl().setAttribute('data-jxb-wb', ''); } catch {} }
   if (W.top !== W.self) return;
 
-  var KEY = '功能配置', HOST = location.host || '__local__', EYE_DEF = '#ffe7b3', VER = 12;
+  var KEY = '功能配置', HOST = location.host || '__local__', EYE_DEF = '#ffe7b3';
   var idle = W.requestIdleCallback
     ? function (f) { W.requestIdleCallback(f, { timeout: 1200 }); }
     : function (f) { setTimeout(f, 16); };
@@ -62,7 +62,7 @@
 
   var F = {
     gdt: {
-      n: '滚动美化', t: '美化浏览器滚动条：无箭头按钮、圆角渐变滑块，悬停变红、按下变绿。Chrome/Edge/Safari/国产 Chromium 与 Firefox 走 ::-webkit- 伪元素，纯 Gecko 再叠加标准 scrollbar-width 细条，旧版 Edge/IE 自动隐藏',
+      n: '滚动条美化', t: '美化浏览器滚动条：无箭头按钮、圆角渐变滑块，悬停变红、按下变绿。Chrome/Edge/Safari/国产 Chromium 与 Firefox 走 ::-webkit- 伪元素，纯 Gecko 再叠加标准 scrollbar-width 细条，旧版 Edge/IE 自动隐藏',
       c: 'html{-ms-overflow-style:-ms-autohiding-scrollbar!important}'
         + '@supports (-moz-appearance:none){html[data-jxb-wb][data-jxb-wb]{scrollbar-width:thin!important;scrollbar-color:var(--jxb-sb,#d0aba8) transparent!important}}'
         + SB_B + '{display:none!important;width:0!important;height:0!important;background:transparent!important}'
@@ -73,19 +73,39 @@
         + SB_HH + '{background-color:var(--jxb-sbh,red)!important;background-image:none!important}'
         + SB_HA + '{background-color:var(--jxb-sba,#4caf50)!important;background-image:none!important}'
     },
+    sbhide: {
+      n: '滚动条隐藏', t: '彻底隐藏滚动条但仍可正常滚动（滚轮、触控、键盘不受影响）。与「滚动美化」互斥，开启本项会自动关闭滚动美化（默认关闭）',
+      c: 'html.jb-sbhide{scrollbar-width:none!important;-ms-overflow-style:none!important}'
+        + 'html.jb-sbhide::-webkit-scrollbar,html.jb-sbhide ::-webkit-scrollbar{width:0!important;height:0!important;display:none!important;background:transparent!important}'
+    },
     tp: {
-      n: '图片发光', t: '鼠标悬停图片时显示绿色外发光，自动排除图标/头像/按钮等小图',
-      c: '@media(hover:hover){img{transition:box-shadow .31s!important}'
+      n: '图片发光', t: '鼠标悬停图片时显示绿色外发光，自动排除图标/头像/按钮等小图（默认关闭）',
+      c: '@media(hover:hover){img{transition:box-shadow .31s ease,opacity .25s ease!important}'
         + 'img:hover:not([class*="icon" i]):not([class*="logo" i]):not([class*="btn" i]):not([class*="submit" i]):not([class*="captcha" i]):not([class*="verify" i]):not([class*="avatar" i]):not([class*="emoji" i]){box-shadow:0 0 4px 4px rgba(130,190,10,.6)!important}}'
     },
-    wb: { n: '选中美化', t: '文本选中时使用深灰底 + 亮绿字，提升对比度', c: '::selection{background:#333!important;color:#0f0!important}::-moz-selection{background:#333!important;color:#0f0!important}' },
+    wb: {
+      n: '选中美化', t: '文本选中时使用深灰底 + 亮绿字；同时把浏览器刺眼亮黄的 <mark> 高亮改成柔和半透明黄（深色模式下自动换成暖暗黄），圆角更轻（默认关闭）',
+      c: '::selection{background:#333!important;color:#0f0!important}::-moz-selection{background:#333!important;color:#0f0!important}'
+        + 'mark{background:rgba(255,235,59,.45)!important;color:inherit!important;border-radius:2px;padding:0 .15em}'
+        + 'html.jb-dk mark{background:rgba(255,215,0,.3)!important;color:#f0e6c8!important}'
+    },
     font: {
       n: '字体美化', t: '统一正文为衬线字体（Georgia/苹方/雅黑）并覆盖后代自带的字体声明；加粗到每个文本元素、关闭字形连字与微调（笔画更黑、字距更实）；自动跳过图标字形（伪元素内容是私有区字符的元素），放行代码、表单控件与等宽标签',
-      c: 'html[data-jxb-wb],html[data-jxb-wb] body,html[data-jxb-wb] body *:not(:is(i,em,code,pre,kbd,samp,tt,var,textarea,input,select,option,optgroup,button)):not([data-jxb-ic]):not([class*="ico" i]):not([class*="fa-" i]):not([class*="glyph" i]):not([class*="emoji" i]):not([class*="sym" i]){font-family:Georgia,"PingFang SC","Microsoft YaHei",serif!important;font-weight:bold;text-rendering:optimizeSpeed}'
+      c: 'html[data-jxb-wb],html[data-jxb-wb] body,'
+        + 'html[data-jxb-wb] body *:not(i):not(em):not(code):not(pre):not(kbd):not(samp):not(tt):not(var)'
+        + ':not(textarea):not(input):not(select):not(option):not(optgroup):not(button)'
+        + ':not(img):not(svg):not(canvas):not(video):not(iframe):not(br):not(hr)'
+        + ':not([data-jxb-ic]):not([class*="ico"]):not([class*="fa-"]):not([class*="glyph"]):not([class*="emoji"]):not([class*="sym"])'
+        + '{font-family:Georgia,"PingFang SC","Microsoft YaHei",serif!important;font-weight:bold;text-rendering:optimizeSpeed}'
         + 'code,pre,kbd,samp,tt,textarea,input,select,option,optgroup,button{font-weight:normal}'
     },
     bar: { n: '加载进度', t: '页面顶部显示彩色加载进度条，加载完成后自动淡出', c: BAR_CSS },
-    bg: { n: '随机背景', t: '把页面白色背景替换为随机浅色背景。与深色/护眼互斥', c: 'a:visited{color:green!important}a:visited:hover{color:purple!important}' },
+    bg: { n: '随机背景', t: '把页面白色背景替换为随机浅色背景。与深色/护眼互斥' },
+    visited: {
+      n: '访问变色', t: '把点开过的链接标成紫色（悬停更亮），回头找内容时一眼区分看过与没看过（默认关闭）',
+      c: 'a:visited{color:#7c3aed!important}a:visited:hover{color:#a855f7!important}'
+        + 'html.jb-dk a:visited{color:#a78bfa!important}html.jb-dk a:visited:hover{color:#c4b5fd!important}'
+    },
     dark: {
       n: '极速深色', t: '不套整页滤镜：批量把「白色表面」压暗、把「深色文字」调亮，一次性算完，此后零开销。滚动、视频、图片完全不受影响（图片/视频原色保留）。还原度略低于反色，复杂站点可能只暗一部分，不满意可改用「反色深色」。与其它视觉模式互斥',
       c: 'html.jb-dk{color-scheme:dark!important;background:#111318!important;color:#d6d8de!important;--jxb-sb:#3d434e;--jxb-sbi:none;--jxb-sbh:#596170;--jxb-sba:#4f8a56}'
@@ -108,35 +128,36 @@
       c: AD_CSS
     },
     eye: { n: '护眼模式', t: '叠加自定义护眼色滤层，保护眼睛。点击色块可调用浏览器原生取色器吸取网页颜色' },
-    link: { n: '外链高亮', t: '所有 http/https 链接加虚线点状下划线，便于区分可点击链接', c: 'a[href^=http]{text-decoration:underline dotted!important}' },
+    link: {
+      n: '外链高亮', t: '所有 http/https 链接加虚线点状下划线，便于区分可点击链接；<abbr title=""> 这类缩写词同样补点状下划线 + 问号光标，悬停就知道有解释',
+      c: 'a[href^=http]{text-decoration:underline dotted!important}'
+        + 'abbr[title]{text-decoration:underline dotted!important;cursor:help}'
+    },
     smooth: { n: '平滑滚动', t: '页面滚动与锚点跳转使用平滑动画，滚动更顺滑', c: 'html{scroll-behavior:smooth!important}' },
     noanim: {
-      n: '减少动效', t: '关闭全站 CSS 动画与过渡，降低眩晕与耗电（不影响控制面板与灯箱）',
+      n: '减少动效', t: '关闭全站 CSS 动画与过渡，降低眩晕与耗电（不影响控制面板）',
       c: '*{animation-duration:0s!important;animation-iteration-count:1!important;transition-duration:0s!important}'
         + 'html{scroll-behavior:auto!important}'
-        + ':is(#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-toast,#jxb-bar,#jxb-zoom),:is(#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-toast,#jxb-bar,#jxb-zoom) *{animation-duration:initial!important;transition-duration:initial!important}'
+        + ':is(#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-toast,#jxb-bar),:is(#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-toast,#jxb-bar) *{animation-duration:initial!important;transition-duration:initial!important}'
     },
     round: { n: '图片圆角', t: '给非图标/头像/Logo 图片加 8px 圆角，视觉更柔和', c: 'img:not([class*=icon]):not([class*=avatar]):not([class*=logo]):not([class*=Logo]){border-radius:8px!important}' },
+    imgph: {
+      n: '图片占位', t: '图片加载失败或还没加载出来时，用淡灰底托住并居中显示 alt 文字，比裂图好看；自动排除图标、头像、Logo、表情（默认关闭）',
+      c: 'img:not([class*="icon" i]):not([class*="ico" i]):not([class*="logo" i]):not([class*="avatar" i]):not([class*="emoji" i]){background:rgba(127,127,127,.08);color:rgba(127,127,127,.75);font-size:12px;line-height:1.4;text-align:center;overflow:hidden}'
+        + 'img[src=""]{visibility:hidden}'
+    },
+    imgfade: {
+      n: '图片渐显', t: '新出现的图片用 0.25 秒淡入，滚动时不再「砰」地一下跳出来；系统开启「减少动效」时自动不淡入，已在页面上的旧图片不处理（默认关闭）'
+    },
     unlock: {
       n: '解除限制', t: '解除站点禁止复制、选择文本、右键菜单的限制（编辑器、输入框内不干预）',
       c: '*{user-select:text!important;-webkit-user-select:text!important}'
-        + '#jxb-ov,#jxb-ov *,#jxb-zoom,#jxb-zoom *{user-select:none!important;-webkit-user-select:none!important}'
+        + '#jxb-ov,#jxb-ov *{user-select:none!important;-webkit-user-select:none!important}'
         + '#jxb-ov :is(input,textarea,select){user-select:text!important;-webkit-user-select:text!important}'
     },
     lazy: { n: '图片懒载', t: '为图片添加浏览器原生 loading="lazy"，节省流量与内存' },
     hover: { n: '悬停加强', t: '鼠标悬停链接时加淡色背景与强制下划线，密集链接更易辨认', c: 'a:hover{background:rgba(59,130,246,.12)!important;text-decoration:underline!important;border-radius:3px;transition:background .15s}' },
-    space: {
-      n: '间距优化', t: '增大段落与列表项行高、段距，提升长文阅读舒适度',
-      c: 'p{line-height:1.85!important;margin:1.05em 0!important}li{line-height:1.8!important;margin:.35em 0!important}ul,ol{padding-left:1.6em!important}'
-    },
     accel: { n: '网页加速', t: '悬停/触摸链接时预加载页面，点击更快。点击本行展开详细设置' },
-    cjk: {
-      n: '中文排版', t: '段落首行缩进 2 字、数字统一等宽对齐、中文断行按严格规则避开行首行尾标点，长文更接近纸面排版（默认关闭）',
-      c: 'p{text-indent:2em!important}'
-        + 'p,li,td,th,dd,blockquote{font-variant-numeric:tabular-nums}'
-        + 'p,li,dd,blockquote{line-break:strict}'
-        + '#jxb-ov p,#jxb-ov li,#jxb-toast{text-indent:0!important}'
-    },
     anchor: {
       n: '锚点偏移', t: '从目录、标题链接跳转时，目标标题不再被吸顶导航盖住；给锚点留出 84px 顶部安全距离（默认关闭）',
       c: 'html{scroll-padding-top:84px!important}'
@@ -146,36 +167,39 @@
       c: 'a,pre,code,td,th,p,li,dd,blockquote,figcaption{overflow-wrap:anywhere}'
         + 'pre code{overflow-wrap:normal}'
     },
-    codeblk: {
-      n: '代码美化', t: '代码块统一深色底、等宽字体、圆角与横向滚动，行内代码加淡色底（默认关闭）',
-      c: 'pre{background:#1e1e2e!important;color:#e4e4e7!important;border-radius:10px!important;padding:14px 16px!important;overflow:auto!important;line-height:1.65!important;tab-size:4}'
-        + 'pre code{background:none!important;border:0!important;font-family:"JetBrains Mono",Consolas,Menlo,monospace!important;font-size:13px!important;white-space:pre!important;color:inherit!important}'
-        + ':not(pre)>code{background:rgba(127,127,127,.16)!important;border-radius:4px!important;padding:.12em .4em!important;font-family:Consolas,Menlo,monospace!important;font-size:.92em!important}'
-    },
     tbl: {
       n: '表格美化', t: '表格斑马纹、单元格内边距、表头吸顶，长表格更易读（默认关闭）',
       c: 'table{border-collapse:separate!important;border-spacing:0!important}'
         + 'th,td{border-bottom:1px solid rgba(127,127,127,.22)!important;padding:8px 10px!important;vertical-align:top}'
         + 'tbody tr:nth-child(even)>*{background:rgba(127,127,127,.06)!important}'
+        + 'tbody tr:hover>*{background:rgba(127,127,127,.14)!important}'
         + 'thead th{position:sticky!important;top:0!important;z-index:2;background:rgba(127,127,127,.14)!important}'
     },
-    zoom: { n: '图片放大', t: '点击图片全屏查看，滚轮缩放，Esc 或点击空白关闭；链接图片不受影响（默认关闭）' },
     cpclean: { n: '复制净化', t: '复制正文时清掉「本文来自××、责任编辑、扫码关注」等尾巴、行尾空格与多余空行，并把被 HTML 折行切断的中文句子重新接上；代码块、输入框内不处理（默认关闭）' },
     urlclean: { n: '链接清洗', t: '去掉网址里的 utm_*、spm、vd_source、fbclid、gclid、share_* 等跟踪参数：打开页面时静默修正地址栏，复制含链接的文本时一并清理（默认关闭）' },
-    ui: {
-      n: '手感统一', t: '把全站按钮、输入框、下拉框、文本域的圆角统一成 8px，键盘聚焦时显示统一的蓝色外环（深色模式下自动换成偏冷的蓝），杂站的外观也更整齐（默认关闭）',
-      c: 'button,[role="button"],input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea{border-radius:8px!important}'
-        + 'input[type="checkbox"],input[type="radio"],input[type="range"],progress{accent-color:#3b82f6!important}'
-        + 'button,[role="button"],a,input,select,textarea,summary{outline-color:#3b82f6!important}'
-        + 'button:focus-visible,[role="button"]:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid #3b82f6!important;outline-offset:2px!important}'
+    autofill: {
+      n: '填充修正', t: '修正 Chrome 自动填充给输入框糊上的刺眼淡蓝底（#E8F0FE）：浅色页还原白底黑字，极速深色下自动换成深色输入框底色与浅色文字，自动填充后不再闪蓝（默认关闭）',
+      c: 'input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,textarea:-webkit-autofill,textarea:-webkit-autofill:focus,select:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #fff inset!important;-webkit-text-fill-color:#111!important;transition:background-color 9999s ease-out 0s!important}'
+        + 'html.jb-dk input:-webkit-autofill,html.jb-dk input:-webkit-autofill:hover,html.jb-dk input:-webkit-autofill:focus,html.jb-dk textarea:-webkit-autofill,html.jb-dk textarea:-webkit-autofill:focus,html.jb-dk select:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #1b1f26 inset!important;-webkit-text-fill-color:#d6d8de!important}'
+    },
+    noleave: { n: '免离开确认', t: '屏蔽站点滥用「您确定要离开吗？」的 beforeunload 弹窗：只拦截该事件，其它对话框与正常提交不受影响（默认关闭）' },
+    nonotify: { n: '免通知请求', t: '拦截「开启通知」的权限请求：Notification.requestPermission 一律直接返回拒绝，不再弹框。网页版聊天、邮件等确实要通知的站可临时关掉本项放行（默认关闭）' },
+    nospell: { n: '免拼写检查', t: '给输入框与文本域关掉拼写检查，中文和代码输入时不再满屏红波浪线；站点已显式设置过的输入框不覆盖（默认关闭）' },
+    novibrate: { n: '免页面震动', t: '废弃 navigator.vibrate：站点无法再用手机震动做提示或广告反馈。个别网页游戏靠震动做手感反馈时可临时关闭（默认关闭）' },
+    norefresh: {
+      n: '禁止下拉刷新',
+      t: '手机浏览器在页面顶部继续下拉时不再触发整页刷新，刷信息流、回顶部看评论时不会误重启页面；页面本身照常上下滚动，只吞掉「已经在最顶上还继续往下拉」那一小段（默认关闭，仅移动端提供）。注意：微信、QQ、UC、360 等把下拉刷新做在浏览器 App 里的，网页层拦不住，需要在浏览器设置里关',
+      c: 'html{overscroll-behavior-y:none!important}'
+        + 'html body{overscroll-behavior-y:contain!important}'
+        + 'html body :is(div,main,section,article,aside,header,footer,nav,ul,ol,dl,li,table,pre,form,figure,details,dialog,textarea){overscroll-behavior-y:contain!important}'
     },
     autodark: { n: '自动深色', t: '到设定时间自动进入极速深色，白天自动恢复；可自定义起止时间、可跟随系统深色（默认关闭，点本行展开设置）' }
   };
 
   var GROUPS = [
-    { n: '🎨 视觉美化', k: ['gdt', 'tp', 'wb', 'font', 'round', 'hover', 'link', 'bar'] },
-    { n: '📖 阅读体验', k: ['space', 'cjk', 'anchor', 'wrap', 'codeblk', 'tbl', 'zoom', 'smooth', 'unlock'] },
-    { n: '🧰 实用工具', k: ['cpclean', 'urlclean', 'ui'] },
+    { n: '🎨 视觉美化', k: ['gdt', 'sbhide', 'tp', 'wb', 'font', 'round', 'imgph', 'imgfade', 'hover', 'link', 'visited', 'bar'] },
+    { n: '📖 阅读体验', k: ['anchor', 'wrap', 'tbl', 'smooth', 'unlock'] },
+    { n: '🧰 实用工具', k: ['autofill', 'nonotify', 'nospell', 'novibrate', 'norefresh', 'cpclean', 'urlclean', 'noleave'] },
     { n: '🌗 视觉模式', k: ['dark', 'invdark', 'eye', 'autodark', 'bg'] },
     { n: '⚡ 性能增强', k: ['accel', 'lazy', 'noanim'] }
   ];
@@ -185,8 +209,30 @@
   var CSS_KEYS = [], CSS_SET = Object.create(null);
   for (i = 0; i < KEYS.length; i++) if (F[KEYS[i]].c) { CSS_KEYS.push(KEYS[i]); CSS_SET[KEYS[i]] = 1; }
   CSS_SET.autodark = 1; CSS_SET.eye = 1; CSS_SET.invdark = 1;
-  var DEF_ON = { gdt: 1, tp: 1, wb: 1, font: 1 };
+  var DEF_ON = { gdt: 1, font: 1 };
+  var DEF_VER = 1;
   var VIS = ['bg', 'dark', 'invdark', 'eye', 'autodark'];
+  var UA = (navigator.userAgent || '').toString();
+  var IS_MOB = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|IEMobile|HarmonyOS|OpenHarmony|MiuiBrowser|Quark/i.test(UA)
+    || (/Macintosh/.test(UA) && (navigator.maxTouchPoints || 0) > 1);
+  var SB_OK = /AppleWebKit/.test(UA) && !/Firefox|FxiOS|fxios/i.test(UA);
+  var PTR_SHELL = /MicroMessenger|MQQBrowser|QQ\/|UCBrowser|Quark|360SE|QihooBrowser|HuaweiBrowser|MiuiBrowser|baiduboxapp|BIDUBrowser|SogouMobileBrowser|HeyTapBrowser/i.test(UA);
+  var MOB_KEYS = ['font', 'bar', 'visited', 'norefresh'];
+  var LOCK = Object.create(null), LOCK_TIP = '';
+  (function () {
+    var q, kk;
+    if (IS_MOB) {
+      for (q = 0; q < KEYS.length; q++) { kk = KEYS[q]; if (MOB_KEYS.indexOf(kk) === -1) LOCK[kk] = 1; }
+      LOCK_TIP = '移动端精简模式：只开放「字体美化 / 加载进度 / 已访问变色 / 禁止下拉刷新」，其余功能已隐藏并停用（预设方案也只在桌面端提供）';
+    } else {
+      LOCK.norefresh = 1;
+      if (!SB_OK) {
+        LOCK.gdt = 1; LOCK.sbhide = 1;
+        LOCK_TIP = '当前浏览器（Firefox 等非 WebKit/Blink 内核）改不动滚动条，已隐藏并停用「滚动条美化 / 滚动条隐藏」';
+      }
+    }
+  })();
+  function locked(kk) { return LOCK[kk] === 1; }
 
   var cfg;
   try {
@@ -205,6 +251,11 @@
   cfg.autoDarkStart = normHM(cfg.autoDarkStart, '19:00');
   cfg.autoDarkEnd = normHM(cfg.autoDarkEnd, '07:00');
   for (i = 0; i < KEYS.length; i++) if (typeof cfg.global[KEYS[i]] !== 'boolean') cfg.global[KEYS[i]] = !!DEF_ON[KEYS[i]];
+  if (cfg.defVer !== DEF_VER) {
+    for (i = 0; i < KEYS.length; i++) cfg.global[KEYS[i]] = !!DEF_ON[KEYS[i]];
+    cfg.defVer = DEF_VER;
+    try { GM_setValue(KEY, JSON.stringify(cfg)); } catch {}
+  }
 
   function normHM(s, d) {
     var m = /^(\d{1,2}):(\d{2})$/.exec(s || '');
@@ -243,8 +294,10 @@
     cMaster = on;
     for (var q = 0; q < KEYS.length; q++) {
       var kk = KEYS[q];
+      if (locked(kk)) { cOn[kk] = false; continue; }
       cOn[kk] = !on ? false : (typeof pg[kk] === 'boolean' ? pg[kk] : (cfg.global[kk] !== false));
     }
+    if (cOn.sbhide === true && cOn.gdt === true) cOn.gdt = false;
   }
   function on(kk) { return cOn[kk] === true; }
   function setPg(kk, v) {
@@ -252,6 +305,15 @@
     if (v === (cfg.global[kk] !== false)) delete ov[kk]; else ov[kk] = v;
     if (Object.keys(ov).length) cfg.pages[HOST] = ov; else delete cfg.pages[HOST];
     rebuild(); save();
+  }
+  function offKey(kk) {
+    cfg.global[kk] = false;
+    var ov = cfg.pages[HOST];
+    if (ov && typeof ov[kk] === 'boolean') delete ov[kk];
+    if (ov && !Object.keys(ov).length) delete cfg.pages[HOST];
+  }
+  function enforcePair() {
+    if (cfg.global.sbhide !== false && cfg.global.gdt !== false) cfg.global.gdt = false;
   }
   function enforceVis(kk) {
     var ov = cfg.pages[HOST];
@@ -264,6 +326,7 @@
     if (ov && !Object.keys(ov).length) delete cfg.pages[HOST];
     rebuild();
   }
+  enforcePair();
   rebuild();
 
   var cssEl = null, cssTxt = '';
@@ -394,23 +457,37 @@
 
 
   var ICON_PUA = /^["']?[\uE000-\uF8FF]["']?$/;
-  var FONT_SKIP_TAG = { I: 1, EM: 1, CODE: 1, PRE: 1, KBD: 1, SAMP: 1, TT: 1, VAR: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1, OPTGROUP: 1, BUTTON: 1 };
+  var FONT_SKIP_TAG = {
+    I: 1, EM: 1, CODE: 1, PRE: 1, KBD: 1, SAMP: 1, TT: 1, VAR: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1,
+    OPTGROUP: 1, BUTTON: 1, IMG: 1, SVG: 1, PATH: 1, USE: 1, CIRCLE: 1, RECT: 1, G: 1, CANVAS: 1, VIDEO: 1,
+    AUDIO: 1, IFRAME: 1, EMBED: 1, OBJECT: 1, BR: 1, HR: 1, SOURCE: 1, PICTURE: 1, TRACK: 1, MAP: 1, AREA: 1,
+    SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, META: 1, LINK: 1, HEAD: 1, TITLE: 1
+  };
   var FONT_SKIP_CLS = /ico|fa-|glyph|emoji|sym/;
   var fSweepAt = 0, fRun = 0, fAgain = false, fPend = [], fFlushT = 0, fDrop = 0, fReAt = 0;
+  var fCache = Object.create(null), fCacheN = 0;
   function fMark(e) {
     if (!e || e.nodeType !== 1 || e.__jbCk === 1) return 0;
     if (e.hasAttribute('data-jxb-ic')) { e.__jbCk = 1; return 0; }
     if (FONT_SKIP_TAG[e.tagName] === 1) { e.__jbCk = 1; return 0; }
-    if (e.childElementCount > 3) return 0;
+    if (e.childElementCount > 3) { e.__jbCk = 1; return 0; }
     var cl = e.getAttribute('class');
     if (cl && FONT_SKIP_CLS.test(cl.toLowerCase())) { e.__jbCk = 1; return 0; }
     e.__jbCk = 1;
+    var sig = e.tagName + '\u0001' + (cl || '');
+    var hit = fCache[sig];
+    if (hit !== undefined) {
+      if (hit === 1) { try { e.setAttribute('data-jxb-ic', ''); return 1; } catch {} }
+      return 0;
+    }
     var t = '';
     try { t = getComputedStyle(e, '::before').content; } catch {}
     if (!t || t === 'none' || t === 'normal' || t === '""') {
       try { t = getComputedStyle(e, '::after').content; } catch {}
     }
-    if (t && ICON_PUA.test(t)) { try { e.setAttribute('data-jxb-ic', ''); return 1; } catch {} }
+    var icon = !!(t && ICON_PUA.test(t));
+    if (fCacheN < 4000) { fCache[sig] = icon ? 1 : 0; fCacheN++; }
+    if (icon) { try { e.setAttribute('data-jxb-ic', ''); return 1; } catch {} }
     return 0;
   }
 
@@ -453,6 +530,7 @@
     if (!force && now - fSweepAt < 900) return;
     fSweepAt = now;
     if (fRun) { fAgain = true; return; }
+    if (force) { fCache = Object.create(null); fCacheN = 0; }
     var root = bodyEl() || docEl();
     if (!root) return;
     var walker;
@@ -564,9 +642,17 @@
     b.style.opacity = '0';
     setTimeout(function () { if (b.parentNode) b.remove(); }, 420);
   }
+  var barWait = 0;
   function barSync() {
     if (!on('bar')) { barEnd(); return; }
     if (barEl || D.readyState === 'complete') return;
+    if (!bodyEl()) {
+      if (!barWait) {
+        barWait = 1;
+        once(D, 'DOMContentLoaded', function () { barWait = 0; barSync(); });
+      }
+      return;
+    }
     var root = mountEl();
     if (!root) return;
     barEl = el('div', 'on', null, 'jxb-bar');
@@ -699,7 +785,7 @@
     if (!BG_TAG[n.tagName]) return false;
     if (bgSet.has(n)) return false;
     if (n.style && n.style.backgroundColor) return false;
-    if (n.closest && n.closest('#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-zoom,#jxb-bar')) return false;
+    if (n.closest && n.closest('#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-bar')) return false;
     return true;
   }
   function bgBatch() {
@@ -786,7 +872,7 @@
   var DK_SEL = 'div,section,article,main,aside,header,footer,nav,ul,ol,li,table,thead,tbody,tfoot,tr,td,th,dl,dt,dd,blockquote,p,h1,h2,h3,h4,h5,h6,form,fieldset,legend,figure,figcaption,details,summary,pre,address';
   var DK_BOX = tagMap(DK_SEL);
   var DK_SKIP_TAG = tagMap('script,style,noscript,title,meta,link,br,hr,img,video,audio,canvas,iframe,svg,path,use,source,picture,object,embed,template');
-  var DK_SKIP_SEL = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-zoom,#jxb-bar,#jxb-toast';
+  var DK_SKIP_SEL = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-bar,#jxb-toast';
   var DK_TXT = 'rgb(214,216,222)';
   var DK_MID = 'rgb(190,192,198)';
   var DK_FG = 158, DK_BG = 178;
@@ -1045,6 +1131,7 @@
     once(W, 'load', function () { dkSweep(); });
     if (dkSweepT) clearTimeout(dkSweepT);
     dkSweepT = setTimeout(function () { dkSweepT = 0; dkSweep(); }, 1600);
+    moSync();
   }
   function dkStop() {
     dkOn = false;
@@ -1078,54 +1165,62 @@
     img.setAttribute('loading', 'lazy');
     lazySet.add(img);
   }
-  function lazyOne(img) {
-    if (!img || img.hasAttribute('loading') || img.getAttribute('fetchpriority') === 'high') return;
-    var top;
-    try { top = img.getBoundingClientRect().top; } catch { return; }
-    if (top >= (W.innerHeight || 800) * 2) lazyMark(img);
+
+  function lazyPick(list) {
+    if (!lazySet) return;
+    var lim = (W.innerHeight || 800) * 2, pick = [], q, im, n = Math.min(list.length, 400), top;
+    for (q = 0; q < n; q++) {
+      im = list[q];
+      if (!im || im.tagName !== 'IMG') continue;
+      if (im.hasAttribute('loading') || im.getAttribute('fetchpriority') === 'high') continue;
+      try { top = im.getBoundingClientRect().top; } catch { continue; }
+      if (top >= lim) pick.push(im);
+    }
+    for (q = 0; q < pick.length; q++) lazyMark(pick[q]);
   }
   function lazyScan(root) {
     if (!lazySet) return;
     var scope = root || D, list;
-    try { list = scope.querySelectorAll('img'); } catch { return; }
-    if (!list.length) return;
-    var lim = (W.innerHeight || 800) * 2, pick = [], q, im, n = Math.min(list.length, 400);
-    for (q = 0; q < n; q++) {
-      im = list[q];
-      if (im.hasAttribute('loading') || im.getAttribute('fetchpriority') === 'high') continue;
-      var top = 0;
-      try { top = im.getBoundingClientRect().top; } catch { continue; }
-      if (top >= lim) pick.push(im);
-    }
-    for (q = 0; q < pick.length; q++) { pick[q].setAttribute('loading', 'lazy'); lazySet.add(pick[q]); }
-    if (lazySet.size > 600) lazySet.forEach(function (im) { if (!im.isConnected) lazySet.delete(im); });
+    try { list = scope.querySelectorAll ? scope.querySelectorAll('img') : null; } catch { return; }
+    if (list && list.length) lazyPick(list);
   }
-  var lazyPend = [], lazyT = 0;
+  var lazyPend = [], lazyImgs = [], lazyT = 0;
   function lazyFlush() {
     lazyT = 0;
-    if (!lazySet) { lazyPend.length = 0; return; }
+    if (!lazySet) { lazyPend.length = 0; lazyImgs.length = 0; return; }
+    if (lazyImgs.length) lazyPick(lazyImgs.splice(0, 300));
     var end = performance.now() + 8;
     while (lazyPend.length && performance.now() < end) lazyScan(lazyPend.shift());
-    if (lazyPend.length) lazyT = setTimeout(lazyFlush, 120);
+    if (lazyPend.length || lazyImgs.length) lazyT = setTimeout(lazyFlush, 120);
   }
   function lazyQueue(root) {
     if (!lazySet) return;
-    if (lazyPend.length >= 24) { lazyPend.length = 0; lazyPend.push(D); }
-    else lazyPend.push(root);
+    if (root && root.nodeType === 1 && root.tagName === 'IMG') {
+      if (lazyImgs.length >= 600) lazyImgs.length = 0;
+      lazyImgs.push(root);
+    } else {
+      if (lazyPend.length >= 24) { lazyPend.length = 0; lazyPend.push(D); }
+      else lazyPend.push(root);
+    }
     if (!lazyT) lazyT = setTimeout(lazyFlush, 120);
+  }
+  var lazyScanT = 0;
+  function lazyRescan() {
+    if (lazyScanT || !lazySet) return;
+    lazyScanT = setTimeout(function () { lazyScanT = 0; if (lazySet) lazyScan(D); }, 80);
   }
   function lazyStart() {
     if (lazySet) return;
     lazySet = new Set();
     lazyScan(D);
-    if (D.readyState === 'loading') {
-      once(D, 'DOMContentLoaded', function () { if (lazySet) lazyScan(D); });
-      once(W, 'load', function () { if (lazySet) lazyScan(D); });
-    }
+    if (D.readyState === 'loading') once(D, 'DOMContentLoaded', lazyRescan);
+    once(W, 'load', lazyRescan);
   }
   function lazyStop() {
     if (lazyT) { clearTimeout(lazyT); lazyT = 0; }
+    if (lazyScanT) { clearTimeout(lazyScanT); lazyScanT = 0; }
     lazyPend.length = 0;
+    lazyImgs.length = 0;
     if (!lazySet) return;
     lazySet.forEach(function (im) { if (im.isConnected && im.hasAttribute('loading')) im.removeAttribute('loading'); });
     lazySet.clear();
@@ -1141,8 +1236,10 @@
     for (var c = 0; c < len; c++) if (tagm[ch[c].tagName]) pend.push(ch[c]);
   }
   function onMuts(list) {
+    if (!list || !list.length) return;
     var doBg = on('bg') && bgOn, doLz = on('lazy') && !!lazySet, doDk = dkOn, doF = on('font');
-    if (!doBg && !doLz && !doDk && !doF) return;
+    var doNs = nsOn, doFd = fadeOn;
+    if (!doBg && !doLz && !doDk && !doF && !doNs && !doFd) return;
     for (var a = 0; a < list.length; a++) {
       var added = list[a].addedNodes;
       if (!added || !added.length) continue;
@@ -1155,8 +1252,16 @@
           else if (n.nodeType === 1) dkScope(n);
         }
         if (n.nodeType !== 1) continue;
+        if (doNs) {
+          if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA' || (n.hasAttribute && n.hasAttribute('contenteditable'))) spellOne(n);
+          else if (n.firstElementChild) nsQueue(n);
+        }
+        if (doFd) {
+          if (n.tagName === 'IMG') fadeImg(n);
+          else if (n.firstElementChild) fdQueue(n);
+        }
         if (doLz) {
-          if (n.tagName === 'IMG') lazyOne(n);
+          if (n.tagName === 'IMG') lazyQueue(n);
           else if (n.firstElementChild) lazyQueue(n);
         }
         if (doBg) pushTree(bgPend, n, BG_TAG);
@@ -1167,7 +1272,7 @@
     if (doDk) dkKick();
   }
   function moSync() {
-    var need = (on('bg') && !darkActive()) || on('lazy') || on('dark') || on('autodark') || on('font');
+    var need = !!bgOn || !!lazySet || dkOn || on('font') || nsOn || fadeOn;
     if (need) {
       if (!MO) { try { MO = new MutationObserver(onMuts); } catch { return; } }
       if (!moOn) {
@@ -1225,61 +1330,294 @@
   }
   function ulSync() { if (on('unlock')) ulStart(); else ulStop(); }
 
-  var zEl = null, zImg = null, zScale = 1, zBound = false, zKey = null;
-  function zClose() {
-    if (!zEl) return;
-    if (zKey) { D.removeEventListener('keydown', zKey, true); zKey = null; }
-    zEl.remove();
-    if (uiOpen > 0) uiOpen--;
-    zEl = null; zImg = null; zScale = 1;
-    popFilter(); unlockScroll();
+  function sbSync() {
+    var d = docEl();
+    if (!d) return;
+    try { d.classList.toggle('jb-sbhide', on('sbhide')); } catch {}
   }
-  function zOpen(src, alt) {
-    zClose();
-    var box = el('div', null, null, 'jxb-zoom');
-    box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(12,12,18,.92);display:flex;align-items:center;justify-content:center;cursor:zoom-out';
-    zEl = box;
-    pushFilter(); lockScroll();
-    var img = el('img');
-    zImg = img;
-    img.src = src;
-    if (alt) img.alt = alt;
-    img.style.cssText = 'max-width:94vw;max-height:92vh;border-radius:6px;box-shadow:0 24px 70px rgba(0,0,0,.6);cursor:zoom-out;transition:transform .12s;user-select:none;-webkit-user-drag:none';
-    box.appendChild(img);
-    box.addEventListener('click', zClose);
-    box.addEventListener('wheel', function (e) {
+
+  var nlOn = false, nlAdd = null, nlOrigAdd = null, nlPropOk = false;
+  function nlStart() {
+    if (nlOn) return;
+    var oa;
+    try { oa = EventTarget.prototype.addEventListener; } catch { return; }
+    if (!oa) return;
+    nlOn = true;
+    nlOrigAdd = oa;
+    nlAdd = function (t, fn, o) {
+      if (nlOn && t === 'beforeunload') return;
+      return oa.apply(this, arguments);
+    };
+    try { EventTarget.prototype.addEventListener = nlAdd; } catch { nlOn = false; nlAdd = null; nlOrigAdd = null; return; }
+    try {
+      Object.defineProperty(W, 'onbeforeunload', {
+        configurable: true, enumerable: false,
+        get: function () { return null; },
+        set: function () {}
+      });
+      nlPropOk = true;
+    } catch {}
+  }
+  function nlStop() {
+    if (!nlOn) return;
+    nlOn = false;
+    try { if (nlOrigAdd) EventTarget.prototype.addEventListener = nlOrigAdd; } catch {}
+    nlAdd = null; nlOrigAdd = null;
+    if (nlPropOk) { try { delete W.onbeforeunload; } catch {} nlPropOk = false; }
+  }
+  function nlSync() { if (on('noleave')) nlStart(); else nlStop(); }
+
+  var nnOn = false, nnOrig = null;
+  function nnStart() {
+    if (nnOn) return;
+    var N, rp;
+    try { N = W.Notification; } catch { return; }
+    if (!N || typeof N.requestPermission !== 'function') return;
+    rp = N.requestPermission;
+    try {
+      N.requestPermission = function () { return Promise.resolve('denied'); };
+      nnOrig = rp;
+      try { N.__jxbOrig = rp; } catch {}
+      nnOn = true;
+    } catch {}
+  }
+  function nnStop() {
+    if (!nnOn) return;
+    nnOn = false;
+    try {
+      var N = W.Notification;
+      if (N && nnOrig) {
+        N.requestPermission = nnOrig;
+        try { delete N.__jxbOrig; } catch {}
+      }
+    } catch {}
+    nnOrig = null;
+  }
+  function nnSync() { if (on('nonotify')) nnStart(); else nnStop(); }
+
+  var nvOn = false, nvOrig = null;
+  function nvStart() {
+    if (nvOn) return;
+    var v;
+    try { v = navigator.vibrate; } catch { return; }
+    if (typeof v !== 'function') return;
+    try {
+      navigator.vibrate = function () { return false; };
+      nvOrig = v;
+      nvOn = true;
+    } catch {}
+  }
+  function nvStop() {
+    if (!nvOn) return;
+    nvOn = false;
+    try { if (nvOrig) navigator.vibrate = nvOrig; } catch {}
+    nvOrig = null;
+  }
+  function nvSync() { if (on('novibrate')) nvStart(); else nvStop(); }
+  var nrOn = false, nrY = 0, nrTS = null, nrMV = null;
+  function nrScrolled(el) {
+    var sc = D.scrollingElement || docEl();
+    if (sc && sc.scrollTop > 0) return true;
+    var e = el;
+    for (var n = 0; e && e.nodeType === 1 && n < 40; n++) {
+      if (e.scrollTop > 0) return true;
+      e = e.parentNode;
+    }
+    return false;
+  }
+  function nrStart() {
+    if (nrOn) return;
+    nrOn = true;
+    nrTS = function (e) {
+      var t = e.touches && e.touches[0];
+      nrY = t ? t.clientY : 0;
+    };
+    nrMV = function (e) {
+      if (!nrOn || !e.cancelable) return;
+      var ts = e.touches;
+      if (!ts || ts.length !== 1) return;
+      var sc = D.scrollingElement || docEl();
+      if (!sc) return;
+      if (sc.scrollHeight <= sc.clientHeight + 4) return;
+      if (ts[0].clientY - nrY <= 0) return;
+      if (nrScrolled(e.target)) return;
       e.preventDefault();
-      zScale = Math.min(5, Math.max(.4, zScale * (e.deltaY < 0 ? 1.12 : .89)));
-      img.style.transform = 'scale(' + zScale.toFixed(3) + ')';
-    }, { passive: false });
-    zKey = function (e) { if (e.key === 'Escape') { e.stopPropagation(); zClose(); } };
-    D.addEventListener('keydown', zKey, true);
-    mountEl().appendChild(box);
-    uiOpen++;
+      if (e.stopPropagation) e.stopPropagation();
+    };
+    try {
+      W.addEventListener('touchstart', nrTS, { passive: true, capture: true });
+      W.addEventListener('touchmove', nrMV, { passive: false, capture: true });
+    } catch {}
   }
-  function zClick(e) {
-    if (!on('zoom') || zEl) return;
-    var t = e.target;
-    var n = t && t.nodeType === 1 ? t : (t && t.parentElement);
-    if (!n || !n.closest) return;
-    var img = n.closest('img');
-    if (!img || img.closest('a')) return;
-    if ((img.naturalWidth || 0) < 200) return;
-    var src = img.currentSrc || img.src;
-    if (!src) return;
-    e.preventDefault();
-    e.stopPropagation();
-    zOpen(src, img.alt);
+  function nrStop() {
+    if (!nrOn) return;
+    nrOn = false;
+    try {
+      if (nrTS) W.removeEventListener('touchstart', nrTS, true);
+      if (nrMV) W.removeEventListener('touchmove', nrMV, true);
+    } catch {}
+    nrTS = null; nrMV = null;
   }
-  function zSync() {
-    if (on('zoom')) {
-      if (!zBound) { D.addEventListener('click', zClick, true); zBound = true; }
-    } else if (zBound) {
-      zClose();
-      D.removeEventListener('click', zClick, true);
-      zBound = false;
+  function nrSync() { if (on('norefresh')) nrStart(); else nrStop(); }
+
+  var nsOn = false, nsSet = null;
+  var NS_TYPE_SKIP = { password: 1, hidden: 1, checkbox: 1, radio: 1, submit: 1, button: 1, reset: 1, file: 1, range: 1, color: 1, image: 1 };
+  function spellOne(el) {
+    if (!nsOn || !el || el.nodeType !== 1) return;
+    var t = el.tagName;
+    if (t !== 'INPUT' && t !== 'TEXTAREA') {
+      if (!el.hasAttribute('contenteditable') || el.getAttribute('contenteditable') === 'false') return;
+    }
+    if (t === 'INPUT') {
+      var ty = (el.getAttribute('type') || 'text').toLowerCase();
+      if (NS_TYPE_SKIP[ty]) return;
+    }
+    if (el.hasAttribute('spellcheck')) return;
+    try { el.setAttribute('spellcheck', 'false'); nsSet.add(el); } catch {}
+    if (nsSet.size > 1500) nsSet.forEach(function (x) { if (!x.isConnected) nsSet.delete(x); });
+  }
+  function spellScan(root) {
+    if (!nsOn) return;
+    var scope = root || D, list;
+    try { list = scope.querySelectorAll('input,textarea,[contenteditable]:not([contenteditable="false"])'); } catch { return; }
+    for (var q = 0; q < list.length; q++) spellOne(list[q]);
+    if (scope.nodeType === 1) spellOne(scope);
+  }
+  var nsPend = [], nsT = 0;
+  function nsBatch() {
+    nsT = 0;
+    if (!nsOn) { nsPend.length = 0; return; }
+    var end = performance.now() + 6;
+    while (nsPend.length && performance.now() < end) spellScan(nsPend.pop());
+    if (nsPend.length) nsT = setTimeout(nsBatch, 120);
+  }
+  function nsQueue(root) {
+    if (!nsOn) return;
+    if (nsPend.length >= 40) nsPend.length = 0;
+    nsPend.push(root);
+    if (!nsT) nsT = setTimeout(nsBatch, 120);
+  }
+  var nsScanT = 0;
+  function spellRescan() {
+    if (nsScanT || !nsOn) return;
+    nsScanT = setTimeout(function () { nsScanT = 0; if (nsOn) spellScan(D); }, 80);
+  }
+  function spellStart() {
+    if (nsOn) return;
+    nsOn = true;
+    nsSet = new Set();
+    spellScan(D);
+    if (D.readyState === 'loading') once(D, 'DOMContentLoaded', spellRescan);
+    once(W, 'load', spellRescan);
+  }
+  function spellStop() {
+    if (!nsOn) return;
+    nsOn = false;
+    if (nsT) { clearTimeout(nsT); nsT = 0; }
+    if (nsScanT) { clearTimeout(nsScanT); nsScanT = 0; }
+    nsPend.length = 0;
+    if (nsSet) {
+      nsSet.forEach(function (el) {
+        if (el.isConnected && el.getAttribute('spellcheck') === 'false') { try { el.removeAttribute('spellcheck'); } catch {} }
+      });
+      nsSet.clear();
+      nsSet = null;
     }
   }
+  function spellSync() { if (on('nospell')) spellStart(); else spellStop(); }
+
+  var FADE_SKIP = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-bar,#jxb-toast';
+  var fadeOn = false, fadeIO = null, fadeSet = null, fadeMQ = null, fadeMQFn = null, fadeReduce = false;
+  var fdPend = [], fdT = 0;
+  function onFadeHit(es) {
+    for (var q = 0; q < es.length; q++) {
+      var en = es[q], im = en.target;
+      if (!en.isIntersecting || !im) continue;
+      try { fadeIO.unobserve(im); } catch {}
+      if (im.__jbFd !== 1) continue;
+      if (im.complete) continue;
+      im.style.transition = 'opacity .25s ease,box-shadow .31s ease';
+      im.style.opacity = '0';
+      im.addEventListener('load', onFadeLoad, { once: true });
+      im.addEventListener('error', onFadeLoad, { once: true });
+      if (im.complete) im.style.opacity = '1';
+    }
+  }
+  function onFadeLoad(e) {
+    var im = e.currentTarget;
+    if (im && im.style) im.style.opacity = '1';
+    if (fadeIO && im) { try { fadeIO.unobserve(im); } catch {} }
+  }
+  function fadeImg(img) {
+    if (!fadeOn || !img || img.tagName !== 'IMG' || img.__jbFd === 1) return;
+    if (fadeReduce || !W.IntersectionObserver) return;
+    try { if (img.closest && img.closest(FADE_SKIP)) return; } catch {}
+    if (img.complete) return;
+    img.__jbFd = 1;
+    fadeSet.add(img);
+    if (fadeSet.size > 800) fadeSet.forEach(function (x) { if (!x.isConnected) fadeSet.delete(x); });
+    if (!fadeIO) { try { fadeIO = new W.IntersectionObserver(onFadeHit, { rootMargin: '50px' }); } catch { fadeIO = null; } }
+    if (fadeIO) { try { fadeIO.observe(img); } catch {} }
+    else { img.__jbFd = 0; fadeSet.delete(img); }
+  }
+  function fadeScan(root) {
+    if (!fadeOn) return;
+    var scope = root || D, list;
+    try { list = scope.querySelectorAll('img'); } catch { return; }
+    var n = list.length < 120 ? list.length : 120;
+    for (var q = 0; q < n; q++) fadeImg(list[q]);
+  }
+  function fdBatch() {
+    fdT = 0;
+    if (!fadeOn) { fdPend.length = 0; return; }
+    var end = performance.now() + 6;
+    while (fdPend.length && performance.now() < end) fadeScan(fdPend.pop());
+    if (fdPend.length) fdT = setTimeout(fdBatch, 120);
+  }
+  function fdQueue(root) {
+    if (!fadeOn) return;
+    if (fdPend.length >= 40) fdPend.length = 0;
+    fdPend.push(root);
+    if (!fdT) fdT = setTimeout(fdBatch, 120);
+  }
+  function fadeStart() {
+    if (fadeOn) return;
+    fadeOn = true;
+    fadeSet = new Set();
+    try {
+      fadeReduce = !!(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      if (W.matchMedia) {
+        fadeMQ = W.matchMedia('(prefers-reduced-motion: reduce)');
+        fadeMQFn = function () { fadeReduce = !!fadeMQ.matches; };
+        if (fadeMQ.addEventListener) fadeMQ.addEventListener('change', fadeMQFn);
+        else if (fadeMQ.addListener) fadeMQ.addListener(fadeMQFn);
+      }
+    } catch { fadeReduce = false; }
+  }
+  function fadeStop() {
+    if (!fadeOn) return;
+    fadeOn = false;
+    if (fdT) { clearTimeout(fdT); fdT = 0; }
+    fdPend.length = 0;
+    if (fadeIO) { try { fadeIO.disconnect(); } catch {} fadeIO = null; }
+    if (fadeMQ && fadeMQFn) {
+      if (fadeMQ.removeEventListener) fadeMQ.removeEventListener('change', fadeMQFn);
+      else if (fadeMQ.removeListener) fadeMQ.removeListener(fadeMQFn);
+    }
+    fadeMQ = null; fadeMQFn = null;
+    if (fadeSet) {
+      fadeSet.forEach(function (im) {
+        if (!im || !im.style) return;
+        im.style.opacity = '';
+        im.style.transition = '';
+        if (!im.style.cssText && im.hasAttribute('style')) im.removeAttribute('style');
+        im.__jbFd = 0;
+      });
+      fadeSet.clear();
+    }
+    fadeSet = null;
+  }
+  function fadeSync() { if (on('imgfade')) fadeStart(); else fadeStop(); }
 
   var adTimer = 0, adMq = null, adMqFn = null;
   function adTimeOn() {
@@ -1474,7 +1812,7 @@
         link.addEventListener('load', rel, { once: true });
         link.addEventListener('error', rel, { once: true });
         setTimeout(rel, 2500);
-        if (M.anim && a.animate) {
+        if (M.anim && a.animate && !on('noanim')) {
           try { a.animate([{ opacity: 1 }, { opacity: .4 }, { opacity: .9 }], { duration: 600 }); } catch {}
         }
       };
@@ -1666,8 +2004,7 @@
     svBody = ''; svHtml = '';
     scrollLocked = false;
   }
-
-  var NEED_LOAD = { bar: 1, lazy: 1 };
+  var NEED_LOAD = { bar: 1 };
   var rePending = false;
   function reloadPage(kk, msg) {
     if (rePending) return;
@@ -1680,14 +2017,20 @@
     try {
       if (CSS_SET[kk] === 1) applyCss();
       if (kk === 'font') { if (on('font')) fSweep(true); }
-      if (kk === 'bg') { bgSync(); moSync(); dkSync(); }
+      if (kk === 'bg') { dkSync(); moSync(); }
       else if (kk === 'dark' || kk === 'invdark') { dkSync(); moSync(); }
       else if (kk === 'lazy') { lazySync(); moSync(); }
       else if (kk === 'bar') barSync();
       else if (kk === 'accel') accelSync();
       else if (kk === 'unlock') ulSync();
       else if (kk === 'cpclean' || kk === 'urlclean') cpSync();
-      else if (kk === 'zoom') zSync();
+      else if (kk === 'sbhide' || kk === 'gdt') sbSync();
+      else if (kk === 'noleave') nlSync();
+      else if (kk === 'nonotify') nnSync();
+      else if (kk === 'novibrate') nvSync();
+      else if (kk === 'norefresh') nrSync();
+      else if (kk === 'nospell') { spellSync(); moSync(); }
+      else if (kk === 'imgfade') { fadeSync(); moSync(); }
       else if (kk === 'autodark') adSync();
     } catch { reloadPage(kk, '「' + F[kk].n + '」切换异常，正在刷新页面恢复到干净状态…'); }
   }
@@ -1695,19 +2038,24 @@
     try {
       applyCss();
       barSync();
-      bgSync();
       dkSync();
       lazySync();
       moSync();
       cpSync();
       ulSync();
-      zSync();
+      sbSync();
+      nlSync();
+      nnSync();
+      nvSync();
+      nrSync();
+      spellSync();
+      fadeSync();
       adSync();
       accelSync();
     } catch { reloadPage(null, '功能切换异常，正在刷新页面恢复到干净状态…'); }
   }
 
-  var menuEl = null, eyePop = null, eyeOut = null, escFn = null;
+  var menuEl = null, eyePop = null, eyeOut = null, escFn = null, ovMO = null;
   var rows = null, mG = null, mP = null, eyeBtn = null, accOpen = false, adOpen = false, preOpen = false, cfgOpen = false;
   var toastEl = null, toastT = 0;
   var MENU_STYLE = 'jxb-menu-css';
@@ -1721,10 +2069,8 @@
 
   function toast(msg) {
     ensureMenuCss();
-    if (!toastEl) {
-      toastEl = el('div', null, null, 'jxb-toast');
-      mountEl().appendChild(toastEl);
-    }
+    if (!toastEl) toastEl = el('div', null, null, 'jxb-toast');
+    if (!toastEl.isConnected) { try { mountEl().appendChild(toastEl); } catch { return; } }
     toastEl.textContent = msg;
     toastEl.classList.add('on');
     if (toastT) clearTimeout(toastT);
@@ -1734,7 +2080,7 @@
   var MENU_CSS = '#jxb-ov{position:fixed;inset:0;background:rgba(9,10,14,.8);z-index:2147483647;display:flex;align-items:center;justify-content:center;font-family:"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;padding:16px;animation:jf .22s ease}'
     + '#jxb-ov.pick{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;pointer-events:none!important}'
     + '#jxb-ov,#jxb-ov *{font-family:"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif!important;font-weight:400!important}'
-    + '#jxb-ov img,#jxb-zoom img{border-radius:0!important;box-shadow:none!important}'
+    + '#jxb-ov img{border-radius:0!important;box-shadow:none!important}'
     + '#jxb-ov img{filter:none!important}'
     + '#jxb-ov a{text-decoration:none!important;background:none!important}'
     + '#jxb-ov ::selection{background:#3b5f8f!important;color:#fff!important}'
@@ -1783,6 +2129,7 @@
     + '.jb-reset{border:0;border-radius:12px;background:rgba(255,255,255,.08);color:#ccc;font-size:14px;font-weight:600;cursor:pointer}'
     + '.jb-reset:hover{background:rgba(255,255,255,.14)}'
     + '.jb-note{font-size:11px;color:#7ec8e3;text-align:center;margin-top:6px;line-height:1.5}'
+    + '.jb-note.jb-lk{color:#ffd08a;margin:-4px 0 10px;padding:8px 12px;border-radius:10px;background:rgba(255,196,90,.08);border:1px solid rgba(255,196,90,.22);text-align:left}'
     + '#jxb-eye-pop{position:fixed;z-index:2147483647;background:#242436;border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px;width:220px}'
     + '#jxb-eye-pop .r{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#c8c8d4}'
     + '#jxb-eye-pop input[type=color]{width:56px;height:36px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:transparent;cursor:pointer;padding:2px}'
@@ -1808,10 +2155,10 @@
     + '@media(max-width:520px){.jb-tb{flex:1 1 46%;font-size:12px}}';
 
   var PRESETS = [
-    { n: '阅读增强', i: '📖', on: ['gdt', 'wb', 'font', 'round', 'space', 'codeblk', 'tbl', 'zoom', 'lazy', 'smooth'] },
-    { n: '夜间护眼', i: '🌙', on: ['gdt', 'wb', 'eye', 'round', 'space', 'zoom', 'lazy'] },
-    { n: '极简无扰', i: '🧹', on: ['gdt', 'unlock', 'space', 'noanim'] },
-    { n: '看图漫画', i: '🖼', on: ['gdt', 'round', 'zoom', 'lazy', 'hover'] },
+    { n: '阅读增强', i: '📖', on: ['gdt', 'wb', 'font', 'round', 'tbl', 'lazy', 'smooth'] },
+    { n: '夜间护眼', i: '🌙', on: ['gdt', 'wb', 'eye', 'round', 'lazy'] },
+    { n: '极简无扰', i: '🧹', on: ['gdt', 'unlock', 'noanim'] },
+    { n: '看图漫画', i: '🖼', on: ['gdt', 'round', 'lazy', 'hover'] },
     { n: '极速加载', i: '⚡', on: ['gdt', 'lazy', 'noanim', 'accel'] },
     { n: '全部关闭', i: '⏸', master: false, on: [] }
   ];
@@ -1909,19 +2256,21 @@
   }
 
   function applyPreset(ps) {
+    if (IS_MOB) return;
     cfg.global.master = ps.master !== false;
-    for (var q = 0; q < KEYS.length; q++) cfg.global[KEYS[q]] = ps.on.indexOf(KEYS[q]) !== -1;
+    for (var q = 0; q < KEYS.length; q++) { if (locked(KEYS[q])) continue; cfg.global[KEYS[q]] = ps.on.indexOf(KEYS[q]) !== -1; }
+    enforcePair();
     rebuild();
     save();
     flush();
     syncAll();
-    updateRows();
+    refreshRows();
     toast('已套用预设：' + ps.n);
   }
 
   function exportCfg() {
     return JSON.stringify({
-      __jxb: 1, version: VER, exportedAt: new Date().toISOString(),
+      __jxb: 1, exportedAt: new Date().toISOString(),
       global: cfg.global, pages: cfg.pages, eyeColor: cfg.eyeColor,
       autoDarkStart: cfg.autoDarkStart, autoDarkEnd: cfg.autoDarkEnd, autoDarkFollowSystem: cfg.autoDarkFollowSystem
     }, null, 2);
@@ -1998,12 +2347,13 @@
     if (typeof obj.autoDarkFollowSystem === 'boolean') cfg.autoDarkFollowSystem = obj.autoDarkFollowSystem;
     var onList = VIS.filter(function (x) { return cfg.global[x] !== false; });
     for (q = 1; q < onList.length; q++) cfg.global[onList[q]] = false;
+    enforcePair();
     rebuild();
     eyeVar();
     save();
     flush();
     syncAll();
-    updateRows();
+    refreshRows();
     toast(merge ? '配置已合并导入' : '配置已覆盖导入');
   }
 
@@ -2056,7 +2406,7 @@
     if (mG) mG.classList.toggle('on', cfg.global.master !== false);
     if (mP) mP.classList.toggle('on', pageMaster());
   }
-  function updateRow(kk) {
+  function updateRow(kk, pg) {
     if (!menuEl || !rows) return;
     var r = rows[kk];
     if (!r) return;
@@ -2064,7 +2414,7 @@
     r.r.classList.toggle('off', !mo);
     r.d.classList.toggle('on', on(kk));
     var gv = cfg.global[kk] !== false;
-    var pg = pageOv();
+    if (!pg) pg = pageOv();
     var pv = pg[kk] !== undefined ? pg[kk] : gv;
     r.g.classList.toggle('on', gv);
     r.p.classList.toggle('on', pv);
@@ -2076,7 +2426,8 @@
   function updateRows() {
     if (!menuEl) return;
     updateMaster();
-    for (var q = 0; q < KEYS.length; q++) updateRow(KEYS[q]);
+    var pg = pageOv();
+    for (var q = 0; q < KEYS.length; q++) updateRow(KEYS[q], pg);
   }
 
   function onMenuClick(e) {
@@ -2095,13 +2446,13 @@
       if (type === 'mg') {
         cfg.global.master = !(cfg.global.master !== false);
         rebuild(); save(); flush();
-        syncAll(); updateRows();
+        syncAll(); refreshRows();
         return;
       }
       if (type === 'mp') {
         setPg('master', !pageMaster());
         flush();
-        syncAll(); updateRows();
+        syncAll(); refreshRows();
         return;
       }
       if (type === 'g') {
@@ -2116,8 +2467,17 @@
         flush();
       }
       var nowOn = on(key);
+      if (nowOn && (key === 'gdt' || key === 'sbhide')) {
+        offKey(key === 'gdt' ? 'sbhide' : 'gdt');
+        rebuild(); save();
+        if (key === 'sbhide') toast('已自动关闭「滚动条美化」：隐藏滚动条与滚动条美化互斥');
+        else toast('已自动关闭「滚动条隐藏」：两者互斥');
+      }
       if (vis) syncAll(); else syncOne(key);
-      updateRows();
+      if (nowOn && !prevOn && key === 'norefresh' && PTR_SHELL) {
+        toast('已开启。但该浏览器的下拉刷新在 App 外壳里实现，网页脚本未必拦得住；若仍会刷新，请到浏览器设置里关掉，或换 Chrome/Edge 验证');
+      }
+      refreshRows();
       if (nowOn && !prevOn && NEED_LOAD[key] && D.readyState === 'complete') reloadPage(key);
       return;
     }
@@ -2200,15 +2560,87 @@
   function closeMenu() {
     var ov = menuEl || D.getElementById('jxb-ov');
     if (!ov) return;
+    if (ovMO) { try { ovMO.disconnect(); } catch {} ovMO = null; }
     closeEye();
     pickOn(false);
     ov.remove();
     if (uiOpen > 0) uiOpen--;
     menuEl = null;
     rows = null; mG = null; mP = null; eyeBtn = null;
+    gridBox = null; accPanel = null; adPanel = null;
     unlockScroll();
     detachEsc();
     popFilter();
+  }
+
+  var gridBox = null, accPanel = null, adPanel = null;
+
+  function byName(a, b) {
+    var x = F[a].n, y = F[b].n;
+    try { return x.localeCompare(y, 'zh-Hans-CN'); } catch { return x < y ? -1 : (x > y ? 1 : 0); }
+  }
+  function sortGroup(list) {
+    var hot = [], cold = [], q;
+    for (q = 0; q < list.length; q++) {
+      if (locked(list[q])) continue;
+      (on(list[q]) ? hot : cold).push(list[q]);
+    }
+    hot.sort(byName);
+    cold.sort(byName);
+    return hot.concat(cold);
+  }
+
+  function renderGrid() {
+    if (!gridBox) return;
+    var ov = pageOv(), gi, q, key, ft, row, nm, dot, sw, gT, pT, pv, cb, ks;
+    while (gridBox.firstChild) gridBox.removeChild(gridBox.firstChild);
+    rows = Object.create(null);
+    for (gi = 0; gi < GROUPS.length; gi++) {
+      ks = sortGroup(GROUPS[gi].k);
+      if (!ks.length) continue;
+      gridBox.appendChild(el('div', 'jb-gt', GROUPS[gi].n));
+      for (q = 0; q < ks.length; q++) {
+        key = ks[q];
+        ft = F[key];
+        row = el('div', 'jb-row' + (cMaster ? '' : ' off'));
+        if (key === 'accel' || key === 'autodark') row.dataset.panel = key;
+
+        nm = el('div', 'jb-nm');
+        nm.title = ft.t || ft.n;
+        dot = el('span', 'jb-dot' + (on(key) ? ' on' : ''));
+        nm.appendChild(dot);
+        nm.appendChild(D.createTextNode(ft.n));
+        if (key === 'eye') {
+          cb = el('button', 'jb-ecb');
+          eyeBtn = cb;
+          cb.type = 'button';
+          cb.style.background = cfg.eyeColor || EYE_DEF;
+          cb.title = '选择护眼色（浏览器原生取色器）';
+          nm.appendChild(cb);
+        }
+        row.appendChild(nm);
+
+        sw = el('div', 'jb-sw');
+        gT = mkTg('', cfg.global[key] !== false, 'g', key, !cMaster);
+        pv = ov[key] !== undefined ? ov[key] : (cfg.global[key] !== false);
+        pT = mkTg('pg', pv, 'p', key, !cMaster);
+        sw.append(el('span', 'jb-lb', '全局'), gT, el('span', 'jb-lb', '本页'), pT);
+        row.appendChild(sw);
+        gridBox.appendChild(row);
+        rows[key] = { r: row, d: dot, g: gT, p: pT };
+
+        if (key === 'accel') { if (!accPanel) accPanel = buildAccPanel(); gridBox.appendChild(accPanel); }
+        else if (key === 'autodark') { if (!adPanel) adPanel = buildAdPanel(); gridBox.appendChild(adPanel); }
+      }
+    }
+  }
+
+  function refreshRows() {
+    if (!menuEl) return;
+    var m = D.getElementById('jxb-menu'), y = m ? m.scrollTop : 0;
+    renderGrid();
+    updateRows();
+    if (m) m.scrollTop = y;
   }
 
   function buildMenu(menu) {
@@ -2228,67 +2660,35 @@
     msw.append(el('span', 'jb-lb', '全局'), mG, el('span', 'jb-lb', '本页'), mP);
     mrow.append(mname, msw);
     f.appendChild(mrow);
+    if (LOCK_TIP) f.appendChild(el('div', 'jb-note jb-lk', LOCK_TIP));
 
-    var grid = el('div', 'jb-gd');
-    var lastG = -1, ov = pageOv();
-    rows = Object.create(null);
-    for (var q = 0; q < KEYS.length; q++) {
-      var key = KEYS[q], ft = F[key], gi = GIDX[key];
-      if (gi !== lastG) { lastG = gi; grid.appendChild(el('div', 'jb-gt', GROUPS[gi].n)); }
-
-      var row = el('div', 'jb-row' + (cMaster ? '' : ' off'));
-      if (key === 'accel' || key === 'autodark') row.dataset.panel = key;
-
-      var nm = el('div', 'jb-nm');
-      nm.title = ft.t || ft.n;
-      var dot = el('span', 'jb-dot' + (on(key) ? ' on' : ''));
-      nm.appendChild(dot);
-      nm.appendChild(D.createTextNode(ft.n));
-      if (key === 'eye') {
-        var cb = el('button', 'jb-ecb');
-        eyeBtn = cb;
-        cb.type = 'button';
-        cb.style.background = cfg.eyeColor || EYE_DEF;
-        cb.title = '选择护眼色（浏览器原生取色器）';
-        nm.appendChild(cb);
-      }
-      row.appendChild(nm);
-
-      var sw = el('div', 'jb-sw');
-      var gT = mkTg('', cfg.global[key] !== false, 'g', key, !cMaster);
-      var pv = ov[key] !== undefined ? ov[key] : (cfg.global[key] !== false);
-      var pT = mkTg('pg', pv, 'p', key, !cMaster);
-      sw.append(el('span', 'jb-lb', '全局'), gT, el('span', 'jb-lb', '本页'), pT);
-      row.appendChild(sw);
-      grid.appendChild(row);
-      rows[key] = { r: row, d: dot, g: gT, p: pT };
-
-      if (key === 'accel') grid.appendChild(buildAccPanel());
-      else if (key === 'autodark') grid.appendChild(buildAdPanel());
-    }
-    f.appendChild(grid);
+    gridBox = el('div', 'jb-gd');
+    accPanel = null; adPanel = null;
+    renderGrid();
+    f.appendChild(gridBox);
 
     var tools = el('div', 'jb-tools');
-    var bPre = el('button', 'jb-tb', '🎚 预设方案');
+    var bPre = IS_MOB ? null : el('button', 'jb-tb', '🎚 预设方案');
     var bCfg = el('button', 'jb-tb', '📦 配置导入导出');
     var bRst = el('button', 'jb-tb', '↺ 重置本页');
     var bRld = el('button', 'jb-tb', '🔄 强制刷新');
     var bCls = el('button', 'jb-tb pri', '✔ 关闭菜单');
-    [bPre, bCfg, bRst, bRld, bCls].forEach(function (b) { b.type = 'button'; });
-    tools.append(bPre, bCfg, bRst, bRld, bCls);
+    [bPre, bCfg, bRst, bRld, bCls].forEach(function (b) { if (b) b.type = 'button'; });
+    if (bPre) tools.append(bPre);
+    tools.append(bCfg, bRst, bRld, bCls);
     f.appendChild(tools);
 
-    var prePanel = buildPresetPanel();
+    var prePanel = bPre ? buildPresetPanel() : null;
     var cfgPanel = buildCfgPanel();
-    f.append(prePanel, cfgPanel);
+    if (prePanel) f.append(prePanel, cfgPanel); else f.appendChild(cfgPanel);
 
-    bPre.addEventListener('click', function () {
+    if (bPre) bPre.addEventListener('click', function () {
       cfgPanel.classList.remove('open'); cfgOpen = false;
       preOpen = !preOpen;
       prePanel.classList.toggle('open', preOpen);
     });
     bCfg.addEventListener('click', function () {
-      prePanel.classList.remove('open'); preOpen = false;
+      if (prePanel) { prePanel.classList.remove('open'); preOpen = false; }
       cfgOpen = !cfgOpen;
       cfgPanel.classList.toggle('open', cfgOpen);
     });
@@ -2296,7 +2696,7 @@
       if (cfg.pages[HOST]) {
         delete cfg.pages[HOST];
         rebuild(); save(); flush();
-        syncAll(); updateRows();
+        syncAll(); refreshRows();
         toast('已重置本页设置');
       } else toast('本页没有单独设置');
     });
@@ -2324,6 +2724,12 @@
     ov.appendChild(menu);
     mountEl().appendChild(ov);
     uiOpen++;
+    try {
+      ovMO = new MutationObserver(function () {
+        if (menuEl && !menuEl.isConnected) closeMenu();
+      });
+      ovMO.observe(mountEl(), { childList: true });
+    } catch {}
   }
 
   function boot() {
@@ -2332,13 +2738,18 @@
     eyeVar();
     applyCss();
     barSync();
-    bgSync();
     dkSync();
     lazySync();
     moSync();
     cpSync();
     ulSync();
-    zSync();
+    sbSync();
+    nlSync();
+    nnSync();
+    nvSync();
+    nrSync();
+    spellSync();
+    fadeSync();
     adSync();
     accelSync();
     if (D.readyState === 'loading') {
