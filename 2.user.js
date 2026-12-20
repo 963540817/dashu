@@ -2,7 +2,7 @@
 // @name         网页个人美化（多功能）
 // @description  大叔个人自用网页美化脚本
 // @author       江小白
-// @version      7
+// @version      8
 // @match        *://*/*
 // @grant        GM_setValue
 // @grant        GM_getValue
@@ -3537,17 +3537,16 @@
     f.appendChild(gridBox);
 
     var tools = el('div', 'jb-tools');
-    var bThm = el('button', 'jb-tb', '🎨 主题');
+    var bThm = el('button', 'jb-tb', '🎨 切换主题');
     var bPre = IS_MOB ? null : el('button', 'jb-tb', '🎚 预设方案');
     var bCfg = el('button', 'jb-tb', '📦 导入导出');
     var bRst = el('button', 'jb-tb', '↺ 重置本页');
-    var bRld = el('button', 'jb-tb', '🔄 强制刷新');
     var bCls = el('button', 'jb-tb pri', '✔ 关闭菜单');
-    [bThm, bPre, bCfg, bRst, bRld, bCls].forEach(function (b) { if (b) b.type = 'button'; });
+    [bThm, bPre, bCfg, bRst, bCls].forEach(function (b) { if (b) b.type = 'button'; });
     if (thOpen) bThm.classList.add('on');
     tools.append(bThm);
     if (bPre) tools.append(bPre);
-    tools.append(bCfg, bRst, bRld, bCls);
+    tools.append(bCfg, bRst, bCls);
     f.appendChild(tools);
 
     var thmPanel = buildThemePanel();
@@ -3588,11 +3587,6 @@
         syncAll(); refreshRows();
         toast('已重置本页设置');
       } else toast('本页没有单独设置');
-    });
-    bRld.addEventListener('click', function () {
-      flush();
-      toast('正在刷新页面…');
-      setTimeout(function () { try { W.location.reload(); } catch {} }, 260);
     });
     bCls.addEventListener('click', closeMenu);
     menu.appendChild(f);
