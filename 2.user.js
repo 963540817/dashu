@@ -2,7 +2,7 @@
 // @name         网页个人美化（多功能）
 // @description  大叔个人自用网页美化脚本
 // @author       江小白
-// @version      8
+// @version      9
 // @match        *://*/*
 // @grant        GM_setValue
 // @grant        GM_getValue
@@ -29,8 +29,9 @@
 
   var KEY = '功能配置', HOST = location.host || '__local__', EYE_DEF = '#ffe7b3';
   var idle = W.requestIdleCallback
-    ? function (f) { W.requestIdleCallback(f, { timeout: 1200 }); }
+    ? function (f) { W.requestIdleCallback(f, { timeout: 400 }); }
     : function (f) { setTimeout(f, 16); };
+  var soon = function (f) { setTimeout(f, 0); };
   var noop = function () {};
 
   function el(tag, cls, txt, id) {
@@ -40,7 +41,11 @@
     if (txt != null) e.textContent = txt;
     return e;
   }
-  function once(t, ty, fn) { t.addEventListener(ty, fn, { once: true }); }
+  function once(t, ty, fn) {
+    if (ty === 'DOMContentLoaded' && t === D && D.readyState !== 'loading') { try { fn(); } catch {} return; }
+    if (ty === 'load' && t === W && D.readyState === 'complete') { try { fn(); } catch {} return; }
+    t.addEventListener(ty, fn, { once: true });
+  }
 
   var BAR_CSS = '#jxb-bar{position:fixed;top:0;left:0;width:100%;height:3px;z-index:2147483646;pointer-events:none;opacity:0;transform:scaleX(.04);transform-origin:0 50%;transition:opacity .4s,transform .3s}'
     + '#jxb-bar.on{opacity:1;animation:jwt 9s cubic-bezier(.1,.6,.2,1) forwards}'
@@ -76,6 +81,17 @@
   var SC_HH = 'html.jb-sbcss::-webkit-scrollbar-thumb:hover,html.jb-sbcss ::-webkit-scrollbar-thumb:hover';
   var SC_HA = 'html.jb-sbcss::-webkit-scrollbar-thumb:active,html.jb-sbcss ::-webkit-scrollbar-thumb:active';
   var SB_GRAD = '-webkit-linear-gradient(45deg,rgba(255,93,143,1) 25%,transparent 25%,transparent 50%,rgba(255,93,143,1) 50%,rgba(255,93,143,1) 75%,transparent 75%,transparent)';
+  var F_ICLS = '[class*="ico" i],[class*="fa-" i],[class*="glyph" i],[class*="emoji" i],[class*="sym" i],'
+    + '[class*="awesome" i],[class*="material" i],[class*="remix" i],[class*="lucide" i],[class*="tabler" i],'
+    + '[class*="feather" i],[class*="themify" i],[class*="fontello" i],[class*="entypo" i],'
+    + '[class*="wingding" i],[class*="dingbat" i]';
+  var F_NOSEL = 'i,em,code,pre,kbd,samp,tt,var,textarea,input,select,option,optgroup,button,'
+    + 'img,svg,path,use,canvas,video,audio,iframe,embed,object,br,hr,script,style,noscript,template,tspan,'
+    + '[data-jxb-ic],[contenteditable="true"],[contenteditable=""],' + F_ICLS;
+  var F_TGT = 'html[data-jxb-wb] body *:not(' + F_NOSEL + ')';
+  var F_RST = 'html[data-jxb-wb] body :is(pre,code,kbd,samp,tt,var,textarea,button,select,option,optgroup,[data-jxb-ic]) *';
+  var UI_RST_SEL = '#jxb-ov,#jxb-ov *,#jxb-menu,#jxb-menu *,#jxb-toast,#jxb-toast *,#jxb-bar,#jxb-bar *,#jxb-eye-pop,#jxb-eye-pop *,#jxb-eye-mix,#jxb-eye-mix *,#jxb-tm-pop,#jxb-tm-pop *:not(.jb-tm-pv)';
+  var UI_FONT_RST = UI_RST_SEL + '{font-family:"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif!important}';
 
   var F = {
     gdt: {
@@ -126,14 +142,17 @@
         + 'html.jb-dk mark{background:rgba(255,215,0,.3)!important;color:#f0e6c8!important}'
     },
     font: {
-      n: '字体美化', t: '正文统一衬线字体并加粗，跳过图标、代码与表单控件',
-      c: 'html[data-jxb-wb],html[data-jxb-wb] body,'
-        + 'html[data-jxb-wb] body *:not(i):not(em):not(code):not(pre):not(kbd):not(samp):not(tt):not(var)'
-        + ':not(textarea):not(input):not(select):not(option):not(optgroup):not(button)'
-        + ':not(img):not(svg):not(canvas):not(video):not(iframe):not(br):not(hr)'
-        + ':not([data-jxb-ic]):not([class*="ico"]):not([class*="fa-"]):not([class*="glyph"]):not([class*="emoji"]):not([class*="sym"])'
-        + '{font-family:Georgia,"PingFang SC","Microsoft YaHei",serif!important;font-weight:bold;text-rendering:optimizeSpeed}'
-        + 'code,pre,kbd,samp,tt,textarea,input,select,option,optgroup,button{font-weight:normal}'
+      n: '字体美化', t: '正文统一衬线字体并加粗；CSS 级黑名单即时生效（不再等 JS 打标），图标字体/代码块/表单控件/图标载体一律排除，另有 ::before/::after 检测兜底，不会出现方框；与 MacType 互斥',
+      c: 'html[data-jxb-wb] body,' + F_TGT + '{font-family:Georgia,"PingFang SC","Microsoft YaHei",serif!important;font-weight:bold;text-rendering:optimizeSpeed}'
+        + F_RST + '{font-family:inherit!important;font-weight:inherit!important}'
+        + UI_FONT_RST
+        + 'html[data-jxb-wb] :is(pre,pre *,code,code *,kbd,kbd *,samp,samp *,tt,tt *,var,var *,'
+        + 'textarea,input,select,option,optgroup,button,button *){font-weight:normal!important}'
+    },
+    mactype: {
+      n: 'MacType',
+      t: '仿 MacType 字体渲染：可选本机已装字体（真枚举系统字体）、字体重写、平滑抗锯齿，还有描边粗细与阴影大小两条滑块；与字体美化共用图标保护，不会压掉图标字体；与字体美化互斥，默认关闭，点本行展开设置',
+      get c() { return mtCss(); }
     },
     bar: { n: '加载进度', t: '页面顶部显示彩色加载进度条，加载完自动淡出', c: BAR_CSS },
     bg: { n: '随机背景', t: '把白色背景换成随机浅色背景；与深色、护眼互斥' },
@@ -172,12 +191,13 @@
       c: 'a[href^=http]{text-decoration:underline dotted!important}'
         + 'abbr[title]{text-decoration:underline dotted!important;cursor:help}'
     },
-    smooth: { n: '平滑滚动', t: '滚动与锚点跳转平滑过渡', c: 'html{scroll-behavior:smooth!important}' },
+    smooth: { n: '平滑滚动', t: '滚动与锚点跳转平滑过渡；与减少动效互斥，只能开一个', c: 'html{scroll-behavior:smooth!important}' },
     noanim: {
-      n: '减少动效', t: '关闭全站动画与过渡，降低眩晕与耗电',
+      n: '减少动效', t: '关闭全站动画与过渡，降低眩晕与耗电；与平滑滚动互斥，只能开一个',
       c: '*{animation-duration:0s!important;animation-iteration-count:1!important;transition-duration:0s!important}'
         + 'html{scroll-behavior:auto!important}'
         + ':is(#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-toast,#jxb-bar),:is(#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-toast,#jxb-bar) *{animation-duration:initial!important;transition-duration:initial!important}'
+        + '#jxb-bar.on{animation-duration:9s!important}'
     },
     round: { n: '图片圆角', t: '非图标图片加 8px 圆角', c: 'img:not([class*=icon]):not([class*=avatar]):not([class*=logo]):not([class*=Logo]){border-radius:8px!important}' },
     imgph: {
@@ -236,7 +256,7 @@
   };
 
   var GROUPS = [
-    { n: '🎨 视觉美化', k: ['gdt', 'sbsmart', 'sbcss', 'sbhide', 'tp', 'wb', 'font', 'round', 'imgph', 'imgfade', 'hover', 'link', 'visited', 'bar'] },
+    { n: '🎨 视觉美化', k: ['gdt', 'sbsmart', 'sbcss', 'sbhide', 'tp', 'wb', 'font', 'mactype', 'round', 'imgph', 'imgfade', 'hover', 'link', 'visited', 'bar'] },
     { n: '📖 阅读体验', k: ['anchor', 'wrap', 'tbl', 'smooth', 'unlock'] },
     { n: '🔧 实用工具', k: ['autofill', 'nonotify', 'nospell', 'novibrate', 'norefresh', 'cpclean', 'urlclean', 'noleave'] },
     { n: '🌗 视觉模式', k: ['dark', 'invdark', 'eye', 'eyebg', 'autodark', 'bg'] },
@@ -248,6 +268,7 @@
   var CSS_KEYS = [], CSS_SET = Object.create(null);
   for (i = 0; i < KEYS.length; i++) if (F[KEYS[i]].c) { CSS_KEYS.push(KEYS[i]); CSS_SET[KEYS[i]] = 1; }
   CSS_SET.autodark = 1; CSS_SET.eye = 1; CSS_SET.invdark = 1;
+  if (CSS_SET.mactype !== 1) { CSS_SET.mactype = 1; CSS_KEYS.push('mactype'); }
   var DEF_ON = { gdt: 1, font: 1 };
   var DEF_VER = 1;
   var VIS = ['bg', 'dark', 'invdark', 'eye', 'eyebg', 'autodark'];
@@ -257,7 +278,8 @@
     || (/Macintosh/.test(UA) && (navigator.maxTouchPoints || 0) > 1);
   var SB_OK = /AppleWebKit/.test(UA) && !/Firefox|FxiOS|fxios/i.test(UA);
   var PTR_SHELL = /MicroMessenger|MQQBrowser|QQ\/|UCBrowser|Quark|360SE|QihooBrowser|HuaweiBrowser|MiuiBrowser|baiduboxapp|BIDUBrowser|SogouMobileBrowser|HeyTapBrowser/i.test(UA);
-  var MOB_KEYS = ['font', 'bar', 'visited', 'norefresh', 'imgph', 'lazy', 'noanim', 'novibrate'];
+  var MOB_KEYS = ['font', 'mactype', 'visited', 'norefresh', 'imgph', 'lazy', 'noanim', 'novibrate'];
+  var PAIRS = { font: 'mactype', mactype: 'font', smooth: 'noanim', noanim: 'smooth' };
   var LOCK = Object.create(null);
   (function () {
     var q, kk;
@@ -310,6 +332,13 @@
   if (cfg.eyeAlpha < .1) cfg.eyeAlpha = .1;
   if (cfg.eyeAlpha > 1) cfg.eyeAlpha = 1;
   if (typeof cfg.menuTheme !== 'string' || !TH_KEYS[cfg.menuTheme]) cfg.menuTheme = 'night';
+  if (typeof cfg.mtFont !== 'string') cfg.mtFont = '';
+  cfg.mtRewrite = cfg.mtRewrite !== false;
+  cfg.mtSmooth = cfg.mtSmooth !== false;
+  cfg.mtStroke = mtNum(cfg.mtStroke, 0, 1.5, .2);
+  cfg.mtShadow = mtNum(cfg.mtShadow, 0, 2, .35);
+  if (typeof cfg.mtShadowColor !== 'string' || !/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(cfg.mtShadowColor)) cfg.mtShadowColor = '#7c7ccd';
+  if (!Array.isArray(cfg.mtFonts)) cfg.mtFonts = [];
   if (typeof cfg.autoDarkFollowSystem !== 'boolean') cfg.autoDarkFollowSystem = true;
   cfg.autoDarkStart = normHM(cfg.autoDarkStart, '19:00');
   cfg.autoDarkEnd = normHM(cfg.autoDarkEnd, '07:00');
@@ -373,6 +402,8 @@
     if (cOn.sbsmart === true) { cOn.sbcss = false; cOn.gdt = false; cOn.sbhide = false; }
     else if (cOn.sbcss === true) { cOn.gdt = false; cOn.sbhide = false; }
     else if (cOn.sbhide === true) cOn.gdt = false;
+    if (cOn.mactype === true && cOn.font === true) cOn.mactype = false;
+    if (cOn.smooth === true && cOn.noanim === true) cOn.smooth = false;
     var vk = 0;
     for (var vq = 0; vq < VISPRI.length; vq++) {
       var vx = VISPRI[vq];
@@ -395,6 +426,25 @@
   function enforcePair() {
     var o = ['sbsmart', 'sbcss', 'sbhide', 'gdt'], q, keep = 0;
     for (q = 0; q < o.length; q++) if (cfg.global[o[q]] !== false) { if (keep) cfg.global[o[q]] = false; else keep = 1; }
+  }
+  function enforcePairs() {
+    var ch = 0;
+    if (cfg.global.mactype !== false && cfg.global.font !== false) { dropKey('mactype'); ch = 1; }
+    if (cfg.global.smooth !== false && cfg.global.noanim !== false) { dropKey('smooth'); ch = 1; }
+    if (ch) save();
+  }
+  function dropKey(kk) {
+    cfg.global[kk] = false;
+    var ov = cfg.pages[HOST];
+    if (ov && typeof ov[kk] === 'boolean') delete ov[kk];
+    if (ov && !Object.keys(ov).length) delete cfg.pages[HOST];
+  }
+  function pairOff(key, out) {
+    var other = PAIRS[key];
+    if (!other) return;
+    var was = on(other);
+    offKey(other);
+    if (out && was) out.push(F[other].n);
   }
   var SBSIB = ['gdt', 'sbsmart', 'sbcss', 'sbhide'];
   function sbClose(key, out) {
@@ -427,9 +477,12 @@
   }
   enforceVisAll();
   enforcePair();
+  enforcePairs();
   rebuild();
 
-  var cssEl = null, cssTxt = '';
+  var cssEl = null, cssTxt = '', shCss = '';
+  var F_SH_CSS = '[data-jxb-tx]{font-family:Georgia,"PingFang SC","Microsoft YaHei",serif!important;font-weight:bold;text-rendering:optimizeSpeed}'
+    + '[data-jxb-ic],[data-jxb-ic] *,[class*="ico"]{font-weight:normal!important}';
   var shList = [];
   var lastFix = 0, fixT = 0, headMO = null, watchedHead = null, whWait = false;
 
@@ -452,15 +505,30 @@
   }
 
   function headChanged(recs) {
+    var hit = 0, rc = 0;
     for (var q = 0; q < recs.length; q++) {
-      var r = recs[q], a = r.addedNodes, b = r.removedNodes, x;
-      for (x = 0; x < a.length; x++) {
-        var t = a[x].nodeName;
-        if (t === 'STYLE' || t === 'LINK') return true;
+      var r = recs[q], tg = r.target, a = r.addedNodes, b = r.removedNodes, x, nd;
+      if (tg === cssEl) continue;
+      if (tg && tg.nodeName === 'STYLE') {
+        if (!fRcT && /content\s*:/i.test(tg.textContent || '')) rc = 1;
+        continue;
       }
-      for (x = 0; x < b.length; x++) if (b[x] === cssEl) return true;
+      for (x = 0; x < a.length; x++) {
+        nd = a[x];
+        if (!nd || !nd.nodeName) continue;
+        if (nd.nodeName === 'STYLE' || nd.nodeName === 'LINK') {
+          if (nd !== cssEl) {
+            hit = 1;
+            if (nd.nodeName === 'LINK') rc = 1;
+            else if (!fRcT && /content\s*:/i.test(nd.textContent || '')) rc = 1;
+          }
+          break;
+        }
+      }
+      for (x = 0; x < b.length; x++) if (b[x] === cssEl) hit = 1;
     }
-    return false;
+    if (rc) fRecheck();
+    return !!hit;
   }
   function watchHead() {
     var h = headEl();
@@ -476,7 +544,7 @@
     if (headMO) { try { headMO.disconnect(); } catch {} }
     try {
       headMO = new MutationObserver(function (recs) { if (headChanged(recs)) keepLast(); });
-      headMO.observe(h, { childList: true });
+      headMO.observe(h, { childList: true, subtree: true, characterData: true });
     } catch { headMO = null; }
     if (cssEl && cssTxt && !cssEl.isConnected) { try { h.appendChild(cssEl); } catch {} }
   }
@@ -500,9 +568,17 @@
       var rec = shList[q], h = rec.r && rec.r.host;
       if (!h) { shList.splice(q, 1); continue; }
       if (h.isConnected) { rec.live = 1; continue; }
-      if (!rec.live || !rec.ad) continue;
-      if (rec.mo) { try { rec.mo.disconnect(); } catch {} }
-      if (rec.s && rec.s.isConnected) { try { rec.s.remove(); } catch {} }
+      if (!rec.live) continue;
+      if (rec.mo) { try { rec.mo.disconnect(); } catch {} rec.mo = null; }
+      if (rec.s && rec.s.isConnected) { try { rec.s.remove(); } catch {} rec.s = null; }
+      if (rec.ad) {
+        try {
+          var a = rec.r.adoptedStyleSheets, o = [];
+          for (var j2 = 0; j2 < a.length; j2++) if (a[j2] !== shSheet) o.push(a[j2]);
+          rec.r.adoptedStyleSheets = o;
+        } catch {}
+        rec.ad = false;
+      }
       shList.splice(q, 1);
     }
   }
@@ -536,7 +612,7 @@
     if (rec.mo) return rec;
     try {
       rec.mo = new MutationObserver(function () {
-        if (cssTxt && (!rec.s || !rec.s.isConnected)) shStyle(r, cssTxt);
+        if (shCss && (!rec.s || !rec.s.isConnected)) shStyle(r, shCss);
       });
       rec.mo.observe(r, { childList: true });
     } catch { rec.mo = null; }
@@ -549,7 +625,8 @@
         var r = _as.apply(this, arguments);
         try {
           if (shList.length > 64) shDrop();
-          shTrack(r); shStyle(r, cssTxt);
+          shTrack(r); shStyle(r, shCss);
+          fShWatch(r);
         } catch {}
         return r;
       };
@@ -557,120 +634,339 @@
   } catch {}
 
 
-  var ICON_PUA = /^["']?[\uE000-\uF8FF]["']?$/;
+  var ICON_PUA = /[\uE000-\uF8FF]/;
+  var ICON_ESC = /\\[eEfF][0-9a-fA-F]{2,4}/;
+  var ICON_FF = /icon|awesome|glyph|icomoon|entypo|typicon|ionicon|material|symbol|wingding|dingbat|fontello|themify|devicon|octicon|lineicon|feather|remix|boxicon|tabler|lucide|anticon/i;
   var FONT_SKIP_TAG = {
     I: 1, EM: 1, CODE: 1, PRE: 1, KBD: 1, SAMP: 1, TT: 1, VAR: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1,
     OPTGROUP: 1, BUTTON: 1, IMG: 1, SVG: 1, PATH: 1, USE: 1, CIRCLE: 1, RECT: 1, G: 1, CANVAS: 1, VIDEO: 1,
     AUDIO: 1, IFRAME: 1, EMBED: 1, OBJECT: 1, BR: 1, HR: 1, SOURCE: 1, PICTURE: 1, TRACK: 1, MAP: 1, AREA: 1,
     SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, META: 1, LINK: 1, HEAD: 1, TITLE: 1
   };
-  var FONT_SKIP_CLS = /ico|fa-|glyph|emoji|sym/;
-  var fSweepAt = 0, fRun = 0, fAgain = false, fPend = [], fFlushT = 0, fDrop = 0, fReAt = 0;
+  var FONT_REJECT_TAG = {
+    SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, HEAD: 1, TITLE: 1, META: 1, LINK: 1, SVG: 1, CANVAS: 1,
+    VIDEO: 1, AUDIO: 1, IFRAME: 1, EMBED: 1, OBJECT: 1, MAP: 1, AREA: 1, PICTURE: 1, SOURCE: 1, TRACK: 1
+  };
+  var FONT_SKIP_CLS = /ico|fa-|glyph|emoji|sym|anticon|bi-|glyphicon|wi-/;
+  var fWalkFilter = null;
+  try {
+    var _NF = W.NodeFilter;
+    if (_NF) fWalkFilter = {
+      acceptNode: function (n) {
+        if (FONT_REJECT_TAG[n.tagName] === 1) return _NF.FILTER_REJECT;
+        if (n.id && n.id.indexOf('jxb-') === 0) return _NF.FILTER_REJECT;
+        if (n.hasAttribute && n.hasAttribute('data-jxb-nz')) return _NF.FILTER_REJECT;
+        return _NF.FILTER_ACCEPT;
+      }
+    };
+  } catch { fWalkFilter = null; }
+  var fFilterDone = null;
+  try {
+    if (W.NodeFilter && fWalkFilter) {
+      fFilterDone = {
+        acceptNode: function (n) {
+          if (n.__jbDone === 1) return W.NodeFilter.FILTER_REJECT;
+          return fWalkFilter.acceptNode(n);
+        }
+      };
+    }
+  } catch { fFilterDone = null; }
+  var fSweepAt = 0, fRun = 0, fAgain = false, fAgainF = 0, fPend = [], fDefer = [], fFlushT = 0, fDrop = 0, fReAt = 0, fRcT = 0;
   var fCache = Object.create(null), fCacheN = 0;
-  var fGcsE = 0, fGcsT = 0, F_GCS_E = 2000, F_GCS_T = 400;
+  var fGcsE = 0, F_GCS_E = 1200;
+  var UI_SKIP_SEL = '#jxb-ov,#jxb-bar,#jxb-toast,#jxb-tm-pop,#jxb-eye-pop,#jxb-eye-mix,#jxb-mt-pv';
+  function fWant() { return on('font') || on('mactype'); }
   function fHasText(e) {
-    for (var c = e.firstChild; c; c = c.nextSibling) { if (c.nodeType === 3 && /\S/.test(c.nodeValue)) return true; }
-    return false;
-  }
-  function fMark(e) {
-    if (!e || e.nodeType !== 1 || e.__jbCk === 1) return 0;
-    if (e.hasAttribute('data-jxb-ic')) { e.__jbCk = 1; return 0; }
-    if (FONT_SKIP_TAG[e.tagName] === 1) { e.__jbCk = 1; return 0; }
-    if (e.childElementCount > 3) { e.__jbCk = 1; return 0; }
-    var cl = e.getAttribute('class');
-    if (cl && FONT_SKIP_CLS.test(cl.toLowerCase())) { e.__jbCk = 1; return 0; }
-    var sig = e.tagName + '\u0001' + (cl || '');
-    var hit = fCache[sig];
-    if (hit !== undefined) {
-      e.__jbCk = 1;
-      if (hit === 1) { try { e.setAttribute('data-jxb-ic', ''); return 1; } catch {} }
-      return 0;
+    var c, v;
+    for (c = e.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType !== 3) continue;
+      v = c.nodeValue;
+      if (!v || !/\S/.test(v)) continue;
+      if (ICON_PUA.test(v)) return 2;
+      return 1;
     }
-    if (fHasText(e)) { if (fGcsT >= F_GCS_T) return 0; fGcsT++; }
-    else { if (fGcsE >= F_GCS_E) return 0; fGcsE++; }
-    e.__jbCk = 1;
-    var t = '';
-    try { t = getComputedStyle(e, '::before').content; } catch {}
-    if (!t || t === 'none' || t === 'normal' || t === '""') {
-      try { t = getComputedStyle(e, '::after').content; } catch {}
-    }
-    var icon = !!(t && ICON_PUA.test(t));
-    if (fCacheN < 4000) { fCache[sig] = icon ? 1 : 0; fCacheN++; }
-    if (icon) { try { e.setAttribute('data-jxb-ic', ''); return 1; } catch {} }
     return 0;
   }
+  function fContentIcon(t, ff) {
+    if (!t || t === 'none' || t === 'normal' || t === '""' || t === "''") return false;
+    if (ICON_PUA.test(t) || ICON_ESC.test(t)) return true;
+    return !!(ff && ICON_FF.test(ff));
+  }
+  function fIconCarrier(e) {
+    var s;
+    try { s = getComputedStyle(e); if (s && ICON_FF.test(s.fontFamily || '')) return true; } catch {}
+    try { s = getComputedStyle(e, '::before'); if (fContentIcon(s.content, s.fontFamily)) return true; } catch {}
+    try { s = getComputedStyle(e, '::after'); if (fContentIcon(s.content, s.fontFamily)) return true; } catch {}
+    return false;
+  }
+  function fSet(e, a, v) { try { if (v) e.setAttribute(a, ''); else e.removeAttribute(a); } catch {} }
+  function fMark(e, redo) {
+    if (!e || e.nodeType !== 1) return 0;
+    if (e.__jbCk === 1 && !redo) return 0;
+    e.__jbCk = 1;
+    if (e.hasAttribute('data-jxb-ic')) return 0;
+    if (FONT_SKIP_TAG[e.tagName] === 1) return 0;
+    var isTx = e.hasAttribute('data-jxb-tx');
+    if (!isTx) {
+      var tk = fHasText(e);
+      if (tk === 2) { fSet(e, 'data-jxb-ic', 1); return 0; }
+      if (!tk) return 0;
+    }
+    var cl = e.getAttribute('class');
+    if (cl && FONT_SKIP_CLS.test(cl.toLowerCase())) return 0;
+    var sig = e.tagName + '\u0001' + (cl || '') + '\u0001' + (e.childElementCount ? 1 : 0);
+    var hit = fCache[sig];
+    if (isTx) {
+      if (!redo || hit === 2) return 0;
+      if (hit === 1) { fSet(e, 'data-jxb-tx', 0); fSet(e, 'data-jxb-ic', 1); return 0; }
+      if (fGcsE >= F_GCS_E) return 0;
+      fGcsE++;
+      if (fIconCarrier(e)) { if (fCacheN < 6000) { fCache[sig] = 1; fCacheN++; } fSet(e, 'data-jxb-tx', 0); fSet(e, 'data-jxb-ic', 1); }
+      else if (fCacheN < 6000) { fCache[sig] = 2; fCacheN++; }
+      return 0;
+    }
+    if (hit === 2) { fSet(e, 'data-jxb-tx', 1); return 1; }
+    if (hit === 1) { fSet(e, 'data-jxb-ic', 1); return 0; }
+    if (fGcsE >= F_GCS_E) { e.__jbCk = 0; if (fDefer.length < 6000) fDefer.push(e); if (!fFlushT) fFlushT = setTimeout(fFlush, 200); return 0; }
+    fGcsE++;
+    if (fIconCarrier(e)) { if (fCacheN < 6000) { fCache[sig] = 1; fCacheN++; } fSet(e, 'data-jxb-ic', 1); return 0; }
+    if (fCacheN < 6000) { fCache[sig] = 2; fCacheN++; }
+    fSet(e, 'data-jxb-tx', 1);
+    return 1;
+  }
 
-  function fQueue(n) {
+  function fMarkNear(n, bud) {
+    if (!n || n.nodeType !== 1 || bud <= 0) return 0;
+    if (n.closest && n.closest(UI_SKIP_SEL)) return 0;
+    var idx = 1, e, w;
+    fMark(n);
+    if (!n.firstElementChild) return idx;
+    try { w = D.createTreeWalker(n, 1, fFilterDone); } catch { return idx; }
+    while (idx < bud) {
+      e = w.nextNode();
+      if (!e) break;
+      idx++;
+      fMark(e);
+    }
+    return idx;
+  }
+
+  function fQueue(n, redo) {
     if (!n || n.nodeType !== 1) return;
+    if (n.closest && n.closest(UI_SKIP_SEL)) return;
+    if (redo) n.__jbRe = 1;
     if (fPend.length >= 1500) { fDrop++; return; }
     fPend.push(n);
     if (!fFlushT) fFlushT = setTimeout(fFlush, 200);
   }
   function fFlush() {
     fFlushT = 0;
-    if (!on('font')) { fPend.length = 0; return; }
-    fGcsE = 0; fGcsT = 0;
-    var end = performance.now() + 6, n, q, e2, w, over;
+    if (!fWant()) { fPend.length = 0; fDefer.length = 0; return; }
+    fGcsE = 0;
+    if (!fPend.length && fDefer.length) {
+      var mv = fDefer.splice(0, 2000);
+      for (var mvi = 0; mvi < mv.length; mvi++) fPend.push(mv[mvi]);
+    }
+    var end = performance.now() + 8, n, q, e2, w, more, rd;
     while (fPend.length && performance.now() < end) {
       n = fPend.pop();
-      fMark(n);
-      if (!n.isConnected || !n.firstElementChild) continue;
-      try { w = D.createTreeWalker(n, 1, null); } catch { continue; }
-      q = 0; over = false;
-      while (!over && q < 240) {
+      if (!n.isConnected) { n.__jbW = null; continue; }
+      rd = n.__jbRe === 1;
+      if (rd) n.__jbRe = 0;
+      if (!rd && n.__jbDone === 1) { n.__jbW = null; continue; }
+      fMark(n, rd ? 1 : 0);
+      if (!n.firstElementChild) { n.__jbW = null; n.__jbDone = 1; continue; }
+      w = n.__jbW;
+      if (!w) { try { w = n.__jbW = D.createTreeWalker(n, 1, rd ? fWalkFilter : fFilterDone); } catch { continue; } }
+      q = 0; more = true;
+      for (;;) {
         e2 = w.nextNode();
-        if (!e2) break;
+        if (!e2) { more = false; break; }
+        fMark(e2, rd ? 1 : 0);
         q++;
-        fMark(e2);
-        if ((q & 31) === 0 && performance.now() > end + 4) over = true;
+        if (q >= 240) break;
+        if ((q & 31) === 0 && performance.now() > end + 4) break;
       }
-      if (over && fPend.length < 1400) fPend.push(n);
+      if (more) { if (fPend.length < 1400) fPend.push(n); else { n.__jbW = null; fDrop++; } }
+      else { n.__jbW = null; n.__jbDone = 1; }
     }
-    if (fPend.length && on('font')) { fFlushT = setTimeout(fFlush, 120); return; }
+    if ((fPend.length || fDefer.length) && fWant()) { fFlushT = setTimeout(fFlush, 90); return; }
 
-    if (fDrop > 150) {
+    if (fDrop > 200) {
       fDrop = 0;
       var now = Date.now();
-      if (now - fReAt > 3000) { fReAt = now; fSweep(true); }
+      if (now - fReAt > 3000) { fReAt = now; fSweep(false, 8, 0); }
     } else fDrop = 0;
   }
-  function fSweep(force) {
-    if (!on('font')) return;
+  function fSweep(force, bud, gap) {
+    if (!fWant()) return;
     var now = Date.now();
-    if (!force && now - fSweepAt < 900) return;
+    if (!force && now - fSweepAt < (gap == null ? 900 : gap)) return;
     fSweepAt = now;
-    fGcsE = 0; fGcsT = 0;
-    if (fRun) { fAgain = true; return; }
+    fGcsE = 0;
+    if (fRun) { fAgain = true; if (force) fAgainF = 1; return; }
     if (force) { fCache = Object.create(null); fCacheN = 0; }
     var root = bodyEl() || docEl();
     if (!root) return;
     var walker;
-    try { walker = D.createTreeWalker(root, 1, null); } catch { return; }
+    try { walker = D.createTreeWalker(root, 1, force ? fWalkFilter : fFilterDone); } catch { return; }
+    var re = force ? 1 : 0, first = bud || 10;
     var idx = 0, lim = 20000, t0 = performance.now(), e2, n;
     fRun = 1;
-    fMark(root);
+    fMark(root, re);
     while (idx < lim) {
       e2 = walker.nextNode();
       if (!e2) { idx = lim; break; }
       idx++;
-      fMark(e2);
-      if ((idx & 31) === 0 && performance.now() - t0 > 5) break;
+      fMark(e2, re);
+      if ((idx & 31) === 0 && performance.now() - t0 > first) break;
     }
-    if (idx >= lim) { fRun = 0; if (fAgain) { fAgain = false; fSweep(true); } return; }
-    idle(function step() {
-      if (!on('font') || !fRun) { fRun = 0; return; }
+    if (idx >= lim) {
+      fRun = 0;
+      if (fAgain) { fAgain = false; fSweepAt = 0; fSweep(fAgainF === 1, 20, 0); fAgainF = 0; }
+      return;
+    }
+    soon(function step() {
+      if (!fWant() || !fRun) { fRun = 0; return; }
       var s0 = performance.now();
+      fGcsE = 0;
       while (idx < lim) {
         n = walker.nextNode();
         if (!n) { idx = lim; break; }
         idx++;
-        fMark(n);
-        if ((idx & 31) === 0 && performance.now() - s0 > 6) break;
+        fMark(n, re);
+        if ((idx & 31) === 0 && performance.now() - s0 > 8) break;
       }
-      if (idx < lim) { idle(step); return; }
+      if (idx < lim) { soon(step); return; }
       fRun = 0;
-      if (fAgain) { fAgain = false; fSweep(true); }
+      if (fAgain) { fAgain = false; fSweepAt = 0; fSweep(fAgainF === 1, 20, 0); fAgainF = 0; }
     });
+  }
+  function fRecheck() {
+    if (!fWant() || fRcT) return;
+    fRcT = setTimeout(fRcRun, 1200);
+  }
+  function fRcRun() {
+    fRcT = 0;
+    if (!fWant()) return;
+    fShRescan();
+    var l;
+    try { l = D.querySelectorAll('[data-jxb-tx]'); } catch { return; }
+    var n = l.length;
+    if (!n) {
+      fCache = Object.create(null); fCacheN = 0;
+      if (Date.now() - fSweepAt > 2000) fSweep(true);
+      return;
+    }
+    fCache = Object.create(null); fCacheN = 0; fGcsE = 0;
+    var i = 0;
+    idle(function step() {
+      if (!fWant()) return;
+      var t0 = performance.now();
+      fGcsE = 0;
+      while (i < n) {
+        var e = l[i++];
+        if (e.isConnected) fMark(e, 1);
+        if (performance.now() - t0 > 5) break;
+      }
+      if (i < n) idle(step);
+    });
+  }
+
+  var fShN = 0, fShQ = [], fShT = 0;
+  var F_SH_MAX = 128;
+  function fShWatch(r) {
+    if (!r || r.__jbSW === 1 || !fWant()) return;
+    if (fShN >= F_SH_MAX) return;
+    fShN++;
+    r.__jbSW = 1;
+    try {
+      var mo = new MutationObserver(function (recs) {
+        if (!fWant()) return;
+        if (fShStyleSig(recs)) { r.__jbRS = 1; fShCont(r); return; }
+        fShQueue(r);
+      });
+      mo.observe(r, { childList: true, subtree: true, characterData: true });
+      r.__jbMO = mo;
+    } catch {}
+    fShQueue(r);
+  }
+  function fShStyleSig(recs) {
+    for (var i = 0; i < recs.length; i++) {
+      var rec = recs[i], an = rec.addedNodes, j, t;
+      for (j = 0; j < an.length; j++) {
+        t = an[j];
+        if (t.nodeType === 1 && (t.tagName === 'STYLE' || t.tagName === 'LINK')) return true;
+        if (t.nodeType === 3 && t.parentNode && t.parentNode.tagName === 'STYLE') return true;
+      }
+      if (rec.type === 'characterData') {
+        var p = rec.target && rec.target.parentNode;
+        if (p && p.nodeType === 1 && (p.tagName === 'STYLE' || p.tagName === 'LINK')) return true;
+      }
+    }
+    return false;
+  }
+  function fShQueue(r) {
+    if (!r || !fWant()) return;
+    var now = Date.now();
+    if (r.__jbST && now - r.__jbST < 400) return;
+    r.__jbST = now;
+    if (fShQ.length > 200) return;
+    fShQ.push(r);
+    if (!fShT) fShT = setTimeout(fShRun, 120);
+  }
+  function fShCont(r) {
+    if (fShQ.length > 200) return;
+    r.__jbST = Date.now();
+    fShQ.push(r);
+    if (!fShT) fShT = setTimeout(fShRun, 0);
+  }
+  function fShRun() {
+    fShT = 0;
+    if (!fWant()) { fShQ.length = 0; return; }
+    soon(function () {
+      if (!fWant()) { fShQ.length = 0; return; }
+      fGcsE = 0;
+      var end = performance.now() + 6;
+      while (fShQ.length && performance.now() < end) fShSweep(fShQ.shift());
+      if (fShQ.length) fShT = setTimeout(fShRun, 16);
+    });
+  }
+  function fShSweep(r) {
+    if (!r || !fWant()) return;
+    var re = r.__jbRS === 1 ? 1 : 0;
+    if (re) { fCache = Object.create(null); fCacheN = 0; }
+    var w = r.__jbW2;
+    if (!w) {
+      try { w = D.createTreeWalker(r, 1, fWalkFilter); } catch { return; }
+      r.__jbW2 = w;
+    }
+    var i = 0, t0 = performance.now(), e2;
+    for (;;) {
+      e2 = w.nextNode();
+      if (!e2) { r.__jbW2 = null; if (re) r.__jbRS = 0; break; }
+      fMark(e2, re);
+      i++;
+      if (i >= 400) { fShCont(r); break; }
+      if ((i & 7) === 0 && performance.now() - t0 > 5) { fShCont(r); break; }
+    }
+  }
+  function fShRescan() {
+    if (!fWant()) return;
+    for (var q = 0; q < shList.length; q++) {
+      var rec = shList[q];
+      if (rec && rec.r) fShQueue(rec.r);
+    }
+  }
+  function fShOff() {
+    fShQ.length = 0;
+    if (fShT) { clearTimeout(fShT); fShT = 0; }
+    for (var q = 0; q < shList.length; q++) {
+      var rec = shList[q];
+      if (!rec || !rec.r) continue;
+      try { if (rec.r.__jbMO) rec.r.__jbMO.disconnect(); } catch {}
+      rec.r.__jbMO = null; rec.r.__jbSW = 0; rec.r.__jbW2 = null;
+    }
   }
 
   function hexRGB(h) {
@@ -706,31 +1002,35 @@
   }
   function applyCss() {
     watchHead();
-    var t = buildCss(), q;
+    mtVars();
+    var q, sh2 = '';
+    if (on('font')) sh2 += F_SH_CSS;
+    if (on('mactype')) sh2 += mtShCss();
+    var t = buildCss(), ts = t + sh2, r2;
     if (shList.length) shDrop();
-    if (!t) {
-      if (cssEl) { cssEl.remove(); cssEl = null; }
-      cssTxt = '';
-      if (shSheet) { try { shSheet.replaceSync(''); } catch {} }
-      for (q = 0; q < shList.length; q++) shStyle(shList[q].r, '');
-      return;
+    if (t) {
+      if (!cssEl) {
+        r2 = cssRoot();
+        if (r2) {
+          cssEl = el('style', null, null, 'jxb-css');
+          try { r2.appendChild(cssEl); } catch { cssEl = null; }
+        }
+      } else if (!cssEl.isConnected) {
+        r2 = cssRoot();
+        if (r2) { try { r2.appendChild(cssEl); } catch {} }
+      }
+      if (cssEl && cssTxt !== t) { try { cssEl.textContent = t; } catch {} }
+    } else if (cssEl) {
+      try { cssEl.remove(); } catch {}
+      cssEl = null;
     }
-    if (!cssEl) {
-      var r = cssRoot();
-      if (!r) return;
-      cssEl = el('style', null, null, 'jxb-css');
-      r.appendChild(cssEl);
-    } else if (!cssEl.isConnected) {
-      var r2 = cssRoot();
-      if (r2) r2.appendChild(cssEl);
-    }
-    if (t !== cssTxt) {
-      cssTxt = t;
-      cssEl.textContent = t;
-      if (shSheet) { try { shSheet.replaceSync(t); } catch {} }
-      for (q = 0; q < shList.length; q++) shStyle(shList[q].r, t);
+    cssTxt = t;
+    if (ts !== shCss) {
+      shCss = ts;
+      if (shSheet) { try { shSheet.replaceSync(ts); } catch {} }
+      for (q = 0; q < shList.length; q++) shStyle(shList[q].r, ts);
     } else if (shSheet) {
-      for (q = 0; q < shList.length; q++) if (!shList[q].ad) shStyle(shList[q].r, t);
+      for (q = 0; q < shList.length; q++) if (!shList[q].ad) shStyle(shList[q].r, ts);
     }
     keepLast();
   }
@@ -903,7 +1203,7 @@
     if (!BG_TAG[n.tagName]) return false;
     if (bgSet.has(n)) return false;
     if (n.style && n.style.backgroundColor) return false;
-    if (n.closest && n.closest('#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-bar')) return false;
+    if (n.closest && n.closest('#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-eye-mix,#jxb-bar,#jxb-toast,#jxb-tm-pop,#jxb-mt-pv')) return false;
     return true;
   }
   function bgBatch() {
@@ -987,10 +1287,10 @@
     }
   }
   function bgSync() { if (on('bg') && !darkActive() && !on('eyebg')) bgStart(); else bgStop(); }
-  var DK_SEL = 'div,section,article,main,aside,header,footer,nav,ul,ol,li,table,thead,tbody,tfoot,tr,td,th,dl,dt,dd,blockquote,p,h1,h2,h3,h4,h5,h6,form,fieldset,legend,figure,figcaption,details,summary,pre,address';
+  var DK_SEL = 'div,section,article,main,aside,header,footer,nav,ul,ol,li,table,thead,tbody,tfoot,tr,td,th,dl,dt,dd,blockquote,p,h1,h2,h3,h4,h5,h6,h7,h8,h9,form,fieldset,legend,figure,figcaption,details,summary,pre,address';
   var DK_BOX = tagMap(DK_SEL);
   var DK_SKIP_TAG = tagMap('script,style,noscript,title,meta,link,br,hr,img,video,audio,canvas,iframe,svg,path,use,source,picture,object,embed,template');
-  var DK_SKIP_SEL = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-bar,#jxb-toast';
+  var DK_SKIP_SEL = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-eye-mix,#jxb-bar,#jxb-toast,#jxb-tm-pop,#jxb-mt-pv';
   var DK_TXT = 'rgb(214,216,222)';
   var DK_MID = 'rgb(190,192,198)';
   var DK_FG = 158, DK_BG = 178;
@@ -1066,23 +1366,25 @@
     if (DK_SKIP_TAG[root.tagName]) return;
     dkPush(root);
     if (!root.firstChild) return;
+    if (root.__jbDk === 1) return;
     if (dkWork.length > 20000) return;
     if (dkWork.length - dkIdx > 4000) return;
-    var tCap = 6000, eCap = 4000;
-    var node, p, cnt = 0, walker;
-    try { walker = D.createTreeWalker(root, 4, null); } catch { walker = null; }
-    if (walker) {
-      while ((node = walker.nextNode())) {
-        if (++cnt > tCap) break;
+    root.__jbDk = 1;
+    var cap = 6000, node, p, cnt = 0, walker;
+    try { walker = D.createTreeWalker(root, 5, null); } catch { walker = null; }
+    if (!walker) return;
+    while ((node = walker.nextNode())) {
+      if (++cnt > cap) break;
+      if (node.nodeType === 3) {
         p = node.parentNode;
         if (!p || p.nodeType !== 1 || DK_SKIP_TAG[p.tagName]) continue;
         if (!DK_TEXT_RE.test(node.nodeValue || '')) continue;
         dkPush(p);
+      } else {
+        node.__jbDk = 1;
+        if (DK_BOX[node.tagName]) dkPush(node);
       }
     }
-    var list;
-    try { list = root.querySelectorAll(DK_SEL); } catch { list = null; }
-    if (list) for (var q = 0, len = list.length < eCap ? list.length : eCap; q < len; q++) dkPush(list[q]);
   }
 
   var dkWalk = null, dkElems = null, dkEIdx = 0, dkColOn = 0;
@@ -1297,9 +1599,9 @@
   } else adNudge();
   once(W, 'pageshow', adNudge);
 
-  var EB_SEL = 'html,body,div,section,article,main,aside,header,footer,nav,ul,ol,li,table,thead,tbody,tfoot,tr,dl,dt,dd,blockquote,pre,form,fieldset,legend,figure,figcaption,details,summary,p,h1,h2,h3,h4,h5,h6,button,input,textarea,select';
+  var EB_SEL = 'html,body,div,section,article,main,aside,header,footer,nav,ul,ol,li,table,thead,tbody,tfoot,tr,dl,dt,dd,blockquote,pre,form,fieldset,legend,figure,figcaption,details,summary,p,h1,h2,h3,h4,h5,h6,h7,h8,h9,button,input,textarea,select';
   var EB_TAG = tagMap(EB_SEL);
-  var EB_SKIP = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-bar,#jxb-toast';
+  var EB_SKIP = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-eye-mix,#jxb-bar,#jxb-toast,#jxb-tm-pop,#jxb-mt-pv';
   var EB_LUM = 236, EB_K = .6;
   var ebOn = false, ebMap = null, ebPend = [], ebT = 0;
   function ebTint(c) {
@@ -1395,8 +1697,7 @@
   function visSync() {
     if (on('eyebg')) {
       if (dkOn) dkStop();
-      if (ebOn) ebStop();
-      ebStart();
+      if (!ebOn) ebStart();
     } else {
       if (ebOn) ebStop();
       dkSync();
@@ -1414,7 +1715,7 @@
 
   function lazyPick(list) {
     if (!lazySet) return;
-    var lim = (W.innerHeight || 800) * 2, pick = [], q, im, n = Math.min(list.length, 400), top;
+    var lim = (W.innerHeight || 800) * 2, pick = [], q, im, n = Math.min(list.length, 240), top;
     for (q = 0; q < n; q++) {
       im = list[q];
       if (!im || im.tagName !== 'IMG') continue;
@@ -1463,8 +1764,8 @@
   function lazyStart() {
     if (lazySet) return;
     lazySet = new Set();
-    lazyScan(D);
     if (D.readyState === 'loading') once(D, 'DOMContentLoaded', lazyRescan);
+    else lazyRescan();
   }
   function lazyStop() {
     if (lazyT) { clearTimeout(lazyT); lazyT = 0; }
@@ -1485,21 +1786,49 @@
     var ch = n.children, len = ch.length < 6 ? ch.length : 6;
     for (var c = 0; c < len; c++) if (tagm[ch[c].tagName]) pend.push(ch[c]);
   }
+  function pushTree2(n, tgA, pa, tgB, pb) {
+    var t = n.tagName;
+    if (tgA[t]) pa.push(n);
+    if (tgB[t]) pb.push(n);
+    var ch = n.children, len = ch.length < 6 ? ch.length : 6, c, e;
+    for (c = 0; c < len; c++) {
+      e = ch[c]; t = e.tagName;
+      if (tgA[t]) pa.push(e);
+      if (tgB[t]) pb.push(e);
+    }
+  }
+  function dkScopeLite(root) {
+    if (!dkOn || !root) return;
+    if (DK_SKIP_TAG[root.tagName]) return;
+    dkPush(root);
+    if (DK_BOX[root.tagName]) dkPush(root);
+    var ch = root.children, len = ch.length < 6 ? ch.length : 6;
+    for (var c = 0; c < len; c++) if (DK_BOX[ch[c].tagName]) dkPush(ch[c]);
+  }
   function onMuts(list) {
     if (!list || !list.length) return;
-    var doBg = on('bg') && bgOn, doLz = on('lazy') && !!lazySet, doDk = dkOn, doF = on('font');
-    var doNs = nsOn, doFd = fadeOn, doEb = ebOn;
-    if (!doBg && !doLz && !doDk && !doF && !doNs && !doFd && !doEb) return;
+    if (D.visibilityState === 'hidden') return;
+    var loading = D.readyState === 'loading';
+    var doBg = on('bg') && bgOn, doLz = on('lazy') && !!lazySet, doDk = dkOn, doF = fWant() && !loading;
+    var doNs = nsOn, doFd = fadeOn, doEb = ebOn, fFresh = fWant();
+    var fBud = 240;
+    if (!doBg && !doLz && !doDk && !doF && !doNs && !doFd && !doEb && !fFresh) return;
     for (var a = 0; a < list.length; a++) {
       var added = list[a].addedNodes;
       if (!added || !added.length) continue;
       for (var b = 0; b < added.length; b++) {
         var n = added[b];
         if (!n) continue;
+        if (n.id && n.id.indexOf('jxb-') === 0) continue;
+        if (fFresh && fBud > 0 && n.nodeType === 1) fBud -= fMarkNear(n, fBud);
         if (doF && n.nodeType === 1) fQueue(n);
+        else if (doF && n.nodeType === 3 && /\S/.test(n.nodeValue || '')) {
+          var tp = n.parentNode;
+          if (tp && tp.nodeType === 1 && !tp.hasAttribute('data-jxb-tx') && !tp.hasAttribute('data-jxb-ic')) fQueue(tp, 1);
+        }
         if (doDk) {
           if (n.nodeType === 3) { var pn = n.parentNode; if (pn && pn.nodeType === 1) dkPush(pn); }
-          else if (n.nodeType === 1) dkScope(n);
+          else if (n.nodeType === 1) { if (loading) dkScopeLite(n); else dkScope(n); }
         }
         if (n.nodeType !== 1) continue;
         if (doNs) {
@@ -1514,8 +1843,9 @@
           if (n.tagName === 'IMG') lazyQueue(n);
           else if (n.firstElementChild) lazyQueue(n);
         }
-        if (doBg) pushTree(bgPend, n, BG_TAG);
-        if (doEb) pushTree(ebPend, n, EB_TAG);
+        if (doBg && doEb) pushTree2(n, BG_TAG, bgPend, EB_TAG, ebPend);
+        else if (doBg) pushTree(bgPend, n, BG_TAG);
+        else if (doEb) pushTree(ebPend, n, EB_TAG);
       }
     }
     if (bgPend.length > 400) bgPend.splice(0, bgPend.length - 400);
@@ -1525,7 +1855,7 @@
     if (doDk) dkKick();
   }
   function moSync() {
-    var need = !!bgOn || !!lazySet || dkOn || ebOn || on('font') || nsOn || fadeOn;
+    var need = !!bgOn || !!lazySet || dkOn || ebOn || fWant() || nsOn || fadeOn;
     if (need) {
       var moTarget = docEl();
       if (!MO) { try { MO = new MutationObserver(onMuts); } catch { return; } }
@@ -1541,6 +1871,7 @@
     } else {
       moSync();
       adWake();
+      if (fWant()) fSweep(false, 8, 0);
       if (dkOn) { dkKick(); dkSweep(); }
     }
   }, { passive: true });
@@ -1877,7 +2208,7 @@
   }
   function spellSync() { if (on('nospell')) spellStart(); else spellStop(); }
 
-  var FADE_SKIP = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-bar,#jxb-toast';
+  var FADE_SKIP = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-eye-mix,#jxb-bar,#jxb-toast,#jxb-tm-pop,#jxb-mt-pv';
   var fadeOn = false, fadeIO = null, fadeSet = null, fadeMQ = null, fadeMQFn = null, fadeReduce = false;
   var fdPend = [], fdT = 0;
   function onFadeHit(es) {
@@ -1901,7 +2232,7 @@
   }
   function fadeImg(img) {
     if (!fadeOn || !img || img.tagName !== 'IMG' || img.__jbFd === 1) return;
-    if (fadeReduce || !W.IntersectionObserver) return;
+    if (fadeReduce || on('noanim') || !W.IntersectionObserver) return;
     try { if (img.closest && img.closest(FADE_SKIP)) return; } catch {}
     if (img.complete) return;
     img.__jbFd = 1;
@@ -2367,7 +2698,11 @@
   function syncOne(kk) {
     try {
       if (CSS_SET[kk] === 1) applyCss();
-      if (kk === 'font') { if (on('font')) fSweep(true); moSync(); }
+      if (kk === 'font' || kk === 'mactype') {
+        if (fWant()) { fSweep(true, 24); fShRescan(); } else fShOff();
+        moSync();
+      }
+      if (kk === 'mactype') mtVars();
       if (kk === 'bg') { dkSync(); moSync(); }
       else if (kk === 'dark' || kk === 'invdark') { dkSync(); moSync(); }
       else if (kk === 'lazy') { lazySync(); moSync(); }
@@ -2408,7 +2743,7 @@
   }
 
   var menuEl = null, eyePop = null, eyeOut = null, escFn = null, ovMO = null;
-  var rows = null, mG = null, mP = null, eyeBtns = null, accOpen = false, adOpen = false, preOpen = false, cfgOpen = false, thOpen = false, filterTx = '', mixEl = null, qiT = 0;
+  var rows = null, mG = null, mP = null, eyeBtns = null, accOpen = false, adOpen = false, mtOpen = false, preOpen = false, cfgOpen = false, thOpen = false, filterTx = '', mixEl = null, qiT = 0;
   var ordCache = null;
   var toastEl = null, toastT = 0;
   var MENU_STYLE = 'jxb-menu-css';
@@ -2547,6 +2882,29 @@
     + '.jb-arow input[type=number],.jb-arow input[type=time],.jb-arow textarea{border-radius:8px;border:1px solid var(--jbm-bd);background:var(--jbm-card);color:var(--jbm-tx);outline:0;padding:4px 7px;font-family:inherit;font-size:12px;transition:box-shadow .12s}'
     + '.jb-arow input:focus,.jb-arow textarea:focus{border-color:var(--jbm-a1);box-shadow:0 0 0 3px var(--jbm-focus)}'
     + '.jb-arow textarea{width:100%;height:104px;margin-top:5px;line-height:1.5;resize:vertical;box-sizing:border-box}'
+    + '.jb-mcol{display:flex;flex-direction:column;gap:6px;width:100%;min-width:0}'
+    + '.jb-mrow2{display:flex;align-items:center;gap:6px;width:100%;min-width:0}'
+    + '.jb-arow select,.jb-arow input[type=text]{min-width:0;padding:5px 7px;border-radius:8px;border:1px solid var(--jbm-bd);'
+    + 'background:var(--jbm-card);color:var(--jbm-tx);font-size:12px;outline:0;box-sizing:border-box;cursor:pointer}'
+    + '.jb-arow input[type=text]{flex:1 1 auto;width:100%;cursor:text}'
+    + '.jb-arow select{flex:1 1 auto;width:100%}'
+    + '.jb-arow select:focus,.jb-arow input[type=text]:focus{border-color:var(--jbm-a1);box-shadow:0 0 0 3px var(--jbm-focus)}'
+    + '.jb-mbtn{flex:0 0 auto;padding:5px 9px;border-radius:8px;border:1px solid var(--jbm-bd);background:var(--jbm-card);'
+    + 'color:var(--jbm-nmh);font-size:11.5px;cursor:pointer;white-space:nowrap}'
+    + '.jb-mbtn:hover{border-color:var(--jbm-a1);background:var(--jbm-hov)}'
+    + '.jb-mbtn:disabled{opacity:.55;cursor:progress}'
+    + '.jb-mgrp{display:flex!important;align-items:center;gap:8px;flex:0 0 auto;width:min(230px,56%)}'
+    + '.jb-mgrp input[type=range]{-webkit-appearance:none;appearance:none;flex:1 1 auto;min-width:0;width:100%;height:5px;margin:0;'
+    + 'border-radius:99px;background:linear-gradient(90deg,var(--jbm-soft),var(--jbm-a1) 60%,var(--jbm-a2));outline:0}'
+    + '.jb-mgrp input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border:0;border-radius:50%;'
+    + 'background:var(--jbm-knob);box-shadow:0 1px 5px var(--jbm-sh),0 0 0 2px var(--jbm-focus);cursor:pointer}'
+    + '.jb-mgrp input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:var(--jbm-knob);cursor:pointer}'
+    + '.jb-mval{flex:0 0 auto;min-width:38px;text-align:right;font:700 11.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--jbm-nmh)}'
+    + '.jb-arow input[type=color]{flex:0 0 auto;width:52px;height:28px;padding:2px;border:1px solid var(--jbm-bd);border-radius:8px;background:var(--jbm-card);cursor:pointer}'
+    + '#jxb-ov #jxb-mt-pv{margin-top:9px;padding:9px 10px;border-radius:9px;background:var(--jbm-card);border:1px dashed var(--jbm-bd);'
+    + 'color:var(--jbm-tx);font-size:14px;line-height:1.6;word-break:break-word;'
+    + '-webkit-text-stroke:var(--jbm-mt-sw,0px) currentColor!important;text-shadow:var(--jbm-mt-sd,none)!important;'
+    + 'font-family:var(--jbm-mt-pvp,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif)!important}'
     + '.jb-btns{display:flex;gap:8px;margin-top:10px}'
     + '.jb-save{flex:1;padding:8px 0;border:0;border-radius:10px;background:linear-gradient(135deg,var(--jbm-a1),var(--jbm-a2) 58%,var(--jbm-ttl1));color:#fff;'
     + 'font-size:12.5px;font-weight:700!important;letter-spacing:.3px;cursor:pointer;box-shadow:0 8px 16px -10px var(--jbm-acc);transition:filter .12s,transform .12s}'
@@ -2557,14 +2915,14 @@
     + '.jb-note{font-size:10.5px;line-height:1.5;color:var(--jbm-tx2);text-align:center;margin-top:6px}'
     + '#jxb-eye-pop{position:fixed;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;margin:0!important;z-index:2147483647;width:300px!important;max-width:92vw;box-sizing:border-box;padding:16px;border-radius:16px;display:flex!important;flex-direction:column;gap:11px;'
     + 'background:linear-gradient(180deg,var(--jbm-g1) 0%,var(--jbm-g2) 100%)!important;border:1px solid var(--jbm-bd)!important;box-shadow:0 24px 54px -20px var(--jbm-sh);color:var(--jbm-tx)}'
-    + '#jxb-eye-pop .r{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--jbm-nm)}'
+    + '#jxb-eye-pop .r{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:700!important;color:var(--jbm-nm)}'
     + '#jxb-eye-pop input[type=color]{width:62px;height:36px;padding:2px;border:1px solid var(--jbm-bd)!important;border-radius:9px;background:var(--jbm-card);cursor:pointer}'
     + '#jxb-eye-pop .h{font-size:10.5px;line-height:1.5;color:var(--jbm-tx2)}'
     + '#jxb-tm-pop{position:fixed;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;z-index:2147483647;width:252px!important;max-width:94vw;box-sizing:border-box;padding:14px 14px 12px;border-radius:16px;display:flex;flex-direction:column;gap:8px;'
     + 'background:linear-gradient(180deg,var(--jbm-g1) 0%,var(--jbm-g2) 100%)!important;border:1px solid var(--jbm-bd)!important;box-shadow:0 26px 56px -20px var(--jbm-sh);color:var(--jbm-tx)}'
-    + '#jxb-tm-pop .jb-tm-hd{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--jbm-nm)}'
+    + '#jxb-tm-pop .jb-tm-hd{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:700!important;color:var(--jbm-nm)}'
     + '#jxb-tm-pop .jb-tm-x{width:22px;height:22px;padding:0;border:0;border-radius:7px;background:var(--jbm-soft);color:var(--jbm-nmh);font-size:11px;line-height:1;cursor:pointer}'
-    + '#jxb-tm-pop .jb-tm-pv{text-align:center;font:800 26px/1.18 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:1.5px;color:var(--jbm-nmh)}'
+    + '#jxb-tm-pop .jb-tm-pv{text-align:center;font:800 26px/1.18 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important;letter-spacing:1.5px;color:var(--jbm-nmh)}'
     + '#jxb-tm-pop .jb-tm-lb{font-size:10px;line-height:1.3;letter-spacing:.4px;color:var(--jbm-tx2)}'
     + '#jxb-tm-pop .jb-tm-gd{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}'
     + '#jxb-tm-pop .jb-tm-c{height:23px;padding:0;border:1px solid var(--jbm-bd);border-radius:7px;background:var(--jbm-card);color:var(--jbm-nm);font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;cursor:pointer;transition:none}'
@@ -2591,7 +2949,7 @@
     + '#jxb-eye-mix{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483647;width:296px;max-width:92vw;padding:16px 16px 12px;border-radius:16px;'
     + 'background:var(--jbm-g1);border:1px solid var(--jbm-bd);color:var(--jbm-tx);box-shadow:0 22px 46px -20px var(--jbm-sh);animation:jxbMixIn .18s ease-out;user-select:none}'
     + '#jxb-eye-mix .t{font-size:12.5px;letter-spacing:.3px;color:var(--jbm-nm)}'
-    + '#jxb-eye-mix .num{margin:6px 0 2px;font-size:25px;font-weight:800;letter-spacing:.4px;'
+    + '#jxb-eye-mix .num{margin:6px 0 2px;font-size:25px;font-weight:800!important;letter-spacing:.4px;'
     + 'background:linear-gradient(100deg,var(--jbm-ttl1),var(--jbm-a1) 55%,var(--jbm-ttl2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}'
     + '#jxb-eye-mix .h{font-size:10.5px;line-height:1.55;color:var(--jbm-tx2);margin-top:6px}'
     + '#jxb-eye-mix input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;margin:10px 0 2px;border-radius:99px;'
@@ -2643,7 +3001,8 @@
     + '#jxb-toast.on{opacity:1;transform:translate(-50%,0)}'
     + '@media(max-width:760px){#jxb-menu{padding:0 14px 13px;border-radius:16px}.jb-hd{margin:0 -14px 8px;padding:11px 14px 8px;border-radius:16px 16px 0 0}'
     + '#jxb-menu h2{font-size:15.5px}.jb-gd{grid-template-columns:1fr;gap:1px}.jb-nm{font-size:12.5px}.jb-sub{display:none}#jxb-menu{max-height:94vh}.jb-qw{display:none}}'
-    + '@media(max-width:520px){.jb-tb{flex:1 1 45%;font-size:11.5px}.jb-x{width:28px;height:28px}}'
+    + '@media(max-width:520px){.jb-tb{flex:1 1 45%;font-size:11.5px}.jb-x{width:28px;height:28px}'
+    + '.jb-arow{flex-wrap:wrap}.jb-mgrp{width:100%!important;flex:1 1 100%}}'
     + '@media(prefers-reduced-motion:reduce){#jxb-ov,#jxb-menu,.jb-acc.open,.jb-pnl.open,#jxb-eye-pop,#jxb-eye-mix{animation:none!important}}';
 
   var PRESETS = [
@@ -2669,6 +3028,384 @@
     if (ctrl.id) l.htmlFor = ctrl.id;
     d.append(l, ctrl);
     return d;
+  }
+
+  var MT_KEEP = '（保留网页原字体）';
+  var MT_PROBE = ['微软雅黑', 'Microsoft YaHei', 'Microsoft YaHei UI', '微软雅黑 Light', '宋体', 'SimSun', '新宋体', 'NSimSun',
+    '黑体', 'SimHei', '等线', 'DengXian', '等线 Light', '楷体', 'KaiTi', '仿宋', 'FangSong', '幼圆', 'YouYuan', '隶书', 'LiSu',
+    '华文细黑', 'STXihei', '华文楷体', 'STKaiti', '华文宋体', 'STSong', '华文中宋', 'STZhongsong', '华文琥珀', 'STHupo', '华文彩云', 'STCaiyun',
+    '华文仿宋', 'STFangsong', '华文行楷', 'STXingkai', '华文新魏', 'STXinwei', '华文隶书', 'STLiti',
+    '方正舒体', 'FZShuTi', '方正姚体', 'FZYaoTi', '思源黑体', 'Source Han Sans SC', '思源宋体', 'Source Han Serif SC', 'Noto Sans SC', 'Noto Serif SC',
+    'Noto Sans CJK SC', 'Noto Serif CJK SC', 'Source Han Sans', 'Source Han Serif',
+    '霞鹜文楷', 'LXGW WenKai', '更纱黑体 SC', 'Sarasa Gothic SC', 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'MiSans', 'Alibaba PuHuiTi',
+    '阿里巴巴普惠体', 'OPPO Sans', '得意黑', 'Smiley Sans', '仓耳今楷', '汉仪旗黑', 'HYQiHei', '方正兰亭黑', 'FZLanTingHeiS',
+    '苹方', 'PingFang SC', '冬青黑体', 'Hiragino Sans GB', '华文黑体', 'STHeiti',
+    'Microsoft JhengHei', '微软正黑体', 'MingLiU', 'PMingLiU', '细明体', 'DFKai-SB', '标楷体',
+    'Segoe UI', 'Segoe UI Variable', 'Segoe UI Semibold', 'Segoe UI Light', 'Arial', 'Arial Black', 'Tahoma', 'Verdana',
+    'Georgia', 'Times New Roman', 'Cambria', 'Calibri', 'Calibri Light', 'Consolas', 'Courier New', 'Helvetica Neue', 'Trebuchet MS',
+    'Palatino Linotype', 'Book Antiqua', 'Garamond', 'Candara', 'Corbel', 'Lucida Console', 'Lucida Sans Unicode',
+    'MS Gothic', 'MS Mincho', 'Yu Gothic', 'Yu Mincho', 'Meiryo', 'Segoe Print', 'Segoe Script', 'Ink Free',
+    'Comic Sans MS', 'Impact', 'Franklin Gothic Medium', 'Century Gothic', 'Constantia', 'Rockwell', 'Tahoma Bold',
+    'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', 'Fira Code', 'Source Code Pro', 'Roboto', 'Open Sans', 'Noto Sans', 'Inter'];
+  var MT_GENERIC = {
+    serif: 1, 'sans-serif': 1, monospace: 1, cursive: 1, fantasy: 1, 'system-ui': 1,
+    'ui-serif': 1, 'ui-sans-serif': 1, 'ui-monospace': 1, 'ui-rounded': 1, 'emoji': 1, 'math': 1, 'fangsong': 1,
+    '-apple-system': 1, 'blinkmacsystemfont': 1, 'inherit': 1, 'initial': 1, 'unset': 1, 'revert': 1, 'revert-layer': 1,
+    'default': 1, 'text': 1, 'caption': 1, 'icon': 1, 'menu': 1, 'message-box': 1, 'small-caption': 1, 'status-bar': 1
+  };
+
+  function mtNum(v, min, max, dv) {
+    v = typeof v === 'number' && isFinite(v) ? v : dv;
+    if (v < min) v = min;
+    if (v > max) v = max;
+    return v;
+  }
+  function mtSanName(n) {
+    return String(n == null ? '' : n).replace(/["'\\;{}<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
+  function mtSort(a) {
+    try { a.sort(function (x, y) { return x.localeCompare(y, 'zh-Hans-CN'); }); } catch {}
+    return a;
+  }
+  function mtFam() {
+    if (!cfg) return '';
+    var f = mtSanName(cfg.mtFont);
+    if (!f) return '';
+    return '"' + f + '",system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif';
+  }
+  function mtShadowVal() {
+    if (!cfg) return 'none';
+    var s = mtNum(cfg.mtShadow, 0, 2, .35);
+    if (s <= 0) return 'none';
+    return '0 ' + (s * .5).toFixed(2) + 'px ' + (s * 1.8).toFixed(2) + 'px ' + (cfg.mtShadowColor || '#7c7ccd');
+  }
+  var MT_ALL = 'html[data-jxb-wb] body,html[data-jxb-wb] body *:not(' + F_NOSEL + ')';
+  var MT_GUARD = 'html[data-jxb-wb][data-jxb-wb] body :is(pre,pre *,code,code *,kbd,kbd *,samp,samp *,tt,tt *,var,var *,'
+    + 'textarea,input,select,option,optgroup,button,button *,img,svg,svg *,canvas,video,audio,iframe,'
+    + '[data-jxb-ic],[data-jxb-ic] *,[class*="ico"],[class*="ico"] *,[class*="fa-"],[class*="fa-"] *,'
+    + '[class*="glyph"],[class*="glyph"] *,[class*="emoji"],[class*="emoji"] *,[class*="sym"],[class*="sym"] *)';
+  var MT_TX = F_TGT;
+  function mtBase(sfx) {
+    var d = '-webkit-text-stroke:var(--jbm-mt-sw,0px) currentColor' + sfx + ';'
+      + 'text-shadow:var(--jbm-mt-sd,none)' + sfx + ';';
+    if (cfg.mtSmooth !== false) d += '-webkit-font-smoothing:antialiased' + sfx + ';-moz-osx-font-smoothing:grayscale' + sfx + ';'
+      + 'font-smooth:always' + sfx + ';text-rendering:optimizeLegibility' + sfx + ';';
+    return d;
+  }
+  function mtFf(sfx) {
+    return (cfg.mtRewrite !== false && mtFam()) ? 'font-family:var(--jbm-mt-ff)' + sfx + ';' : '';
+  }
+  function mtCore(sfx) { return mtBase(sfx) + mtFf(sfx); }
+  function mtCss() {
+    if (!cfg) return '';
+    var ff = mtFf('!important');
+    return MT_ALL + '{' + mtBase('!important') + '}'
+      + (ff ? MT_TX + '{' + ff + '}' + UI_FONT_RST : '')
+      + MT_GUARD + '{-webkit-text-stroke:0!important;text-shadow:none!important;text-rendering:auto!important}'
+      + '#jxb-ov,#jxb-ov *,#jxb-toast,#jxb-tm-pop,#jxb-tm-pop *,#jxb-eye-pop,#jxb-eye-pop *,#jxb-eye-mix,#jxb-eye-mix *,'
+      + '#jxb-bar,#jxb-bar *{'
+      + '-webkit-text-stroke:0!important;text-shadow:none!important}';
+  }
+  function mtShCss() {
+    if (!cfg) return '';
+    return '[data-jxb-tx]{' + mtCore('') + '}'
+      + '[data-jxb-ic],[data-jxb-ic] *{-webkit-text-stroke:0;text-shadow:none}';
+  }
+  var mtVarSig = '', mtVarEl = null, mtAutoTried = 0;
+  function mtVars() {
+    var r = docEl();
+    if (!r || !cfg) return;
+    var fam = (cfg.mtRewrite !== false && mtFam()) ? mtFam() : '';
+    var sig = mtNum(cfg.mtStroke, 0, 1.5, .2).toFixed(2) + '|' + mtShadowVal() + '|' + fam;
+    if (sig === mtVarSig && r === mtVarEl) return;
+    mtVarSig = sig;
+    mtVarEl = r;
+    try {
+      r.style.setProperty('--jbm-mt-sw', mtNum(cfg.mtStroke, 0, 1.5, .2).toFixed(2) + 'px');
+      r.style.setProperty('--jbm-mt-sd', mtShadowVal());
+      r.style.setProperty('--jbm-mt-ff', fam || 'inherit');
+      r.style.setProperty('--jbm-mt-pvp', fam || '"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif');
+    } catch {}
+  }
+
+  var mtCtx = null, mtCtxDone = false;
+  function mtCtxGet() {
+    if (mtCtxDone) return mtCtx;
+    mtCtxDone = true;
+    try { mtCtx = D.createElement('canvas').getContext('2d'); } catch { mtCtx = null; }
+    return mtCtx;
+  }
+  function mtProbePool() {
+    var out = [], seen = Object.create(null), q, s, q2, rules, txt, m, parts, p2, nm;
+    function add(v) {
+      nm = mtSanName(v);
+      if (!nm || nm.length > 40) return;
+      var k = nm.toLowerCase();
+      if (MT_GENERIC[k] || seen[k]) return;
+      if (k.indexOf('var(') === 0 || k.indexOf('__') === 0) return;
+      seen[k] = 1;
+      out.push(nm);
+    }
+    var t0 = performance.now();
+    try {
+      var ss = D.styleSheets, re = /font-family\s*:\s*([^;}]+)/gi;
+      for (s = 0; s < ss.length && s < 160; s++) {
+        try { rules = ss[s].cssRules; } catch { continue; }
+        if (!rules) continue;
+        for (q2 = 0; q2 < rules.length && q2 < 3000; q2++) {
+          txt = rules[q2].cssText;
+          if (!txt || txt.indexOf('font-family') === -1) continue;
+          re.lastIndex = 0;
+          while ((m = re.exec(txt))) {
+            parts = m[1].split(',');
+            for (p2 = 0; p2 < parts.length; p2++) add(parts[p2].replace(/["']/g, ''));
+          }
+        }
+        if (performance.now() - t0 > 60) break;
+      }
+    } catch {}
+    var bs = bodyEl(), dr = docEl();
+    try {
+      if (bs) { var bf = getComputedStyle(bs).fontFamily || ''; var bp = bf.split(','); for (q = 0; q < bp.length; q++) add(bp[q].replace(/["']/g, '')); }
+      if (dr) { var df = getComputedStyle(dr).fontFamily || ''; var dp = df.split(','); for (q = 0; q < dp.length; q++) add(dp[q].replace(/["']/g, '')); }
+    } catch {}
+    for (q = 0; q < MT_PROBE.length; q++) add(MT_PROBE[q]);
+    return out;
+  }
+  function mtProbe(list) {
+    var ctx = mtCtxGet(), out = [], q, b, nm, hit;
+    if (!ctx || !list) return out;
+    var test = 'mmmmmmmmmmlliW MQ@#中文字体测试';
+    var bases = ['monospace', 'serif', 'sans-serif'], ref = [];
+    try {
+      for (b = 0; b < bases.length; b++) { ctx.font = '64px ' + bases[b]; ref[b] = ctx.measureText(test).width; }
+      for (q = 0; q < list.length; q++) {
+        nm = list[q];
+        hit = false;
+        for (b = 0; b < bases.length; b++) {
+          ctx.font = '64px "' + nm.replace(/"/g, '') + '",' + bases[b];
+          if (Math.abs(ctx.measureText(test).width - ref[b]) > .01) { hit = true; break; }
+        }
+        if (hit) out.push(nm);
+      }
+    } catch {}
+    return out;
+  }
+  function mtApiQuery() {
+    try {
+      if (!W.isSecureContext) return null;
+      var p = null;
+      if (typeof W.queryLocalFonts === 'function') p = W.queryLocalFonts({ persistentAccess: true });
+      else if (W.navigator && W.navigator.fonts && typeof W.navigator.fonts.query === 'function') p = W.navigator.fonts.query({ persistentAccess: true });
+      return (p && typeof p.then === 'function') ? p : null;
+    } catch { return null; }
+  }
+  function mtProbeScan() { return mtSort(mtProbe(mtProbePool())); }
+  function mtScan(cb) {
+    var p = mtApiQuery();
+    if (!p) { cb(mtProbeScan(), 'probe'); return; }
+    p.then(function (list) {
+      var out = [], seen = Object.create(null), q, nm, key;
+      list = list || [];
+      for (q = 0; q < list.length; q++) {
+        nm = mtSanName(list[q] && (list[q].family || list[q].fullName));
+        if (!nm) continue;
+        key = nm.toLowerCase();
+        if (seen[key]) continue;
+        seen[key] = 1;
+        out.push(nm);
+      }
+      if (out.length) cb(mtSort(out), 'api');
+      else cb(mtProbeScan(), 'probe');
+    }, function () { cb(mtProbeScan(), 'probe'); });
+  }
+  function mtFonts() {
+    var a = Array.isArray(cfg.mtFonts) ? cfg.mtFonts : [];
+    var out = [];
+    for (var q = 0; q < a.length && out.length < 3000; q++) if (typeof a[q] === 'string' && a[q]) out.push(a[q]);
+    return out;
+  }
+  function mtFillSel(sel, list) {
+    while (sel.firstChild) sel.removeChild(sel.firstChild);
+    var o0 = el('option', null, MT_KEEP), frag = null, q, o;
+    o0.value = '';
+    try { frag = D.createDocumentFragment(); } catch { frag = null; }
+    (frag || sel).appendChild(o0);
+    for (q = 0; q < list.length; q++) {
+      o = el('option', null, list[q]);
+      o.value = list[q];
+      (frag || sel).appendChild(o);
+    }
+    if (frag) sel.appendChild(frag);
+    var cur = mtSanName(cfg.mtFont);
+    sel.value = cur && list.indexOf(cur) !== -1 ? cur : '';
+  }
+  function mkMgrp(id, min, max, step, val, fmt) {
+    var box = el('div', 'jb-mgrp');
+    var rg = el('input');
+    rg.type = 'range';
+    rg.id = id;
+    rg.min = String(min); rg.max = String(max); rg.step = String(step);
+    rg.value = String(mtNum(val, min, max, min));
+    var lb = el('span', 'jb-mval');
+    function paint() { lb.textContent = fmt(parseFloat(rg.value)); }
+    paint();
+    box.append(rg, lb);
+    return { box: box, rg: rg, paint: paint, val: function () { var v = parseFloat(rg.value); return isFinite(v) ? v : min; } };
+  }
+
+  function buildMtPanel() {
+    var p = el('div', 'jb-acc' + (mtOpen ? ' open' : ''), null, 'jxb-panel-mactype');
+
+    var fcol = el('div', 'jb-mcol');
+    var sel = el('select');
+    sel.id = 'jb-i-mtf';
+    mtFillSel(sel, mtFonts());
+    var line = el('div', 'jb-mrow2');
+    var tin = el('input');
+    tin.type = 'text';
+    tin.id = 'jb-i-mtin';
+    tin.placeholder = '或手动输入字体名，如 霞鹜文楷';
+    tin.setAttribute('autocomplete', 'off');
+    var bScan = el('button', 'jb-mbtn', '扫描本机字体');
+    bScan.type = 'button';
+    bScan.title = '通过浏览器字体枚举接口读取本机已安装字体（首次会弹一次授权）；浏览器不支持时才退回常见字体探测';
+    line.append(tin, bScan);
+    fcol.append(sel, line);
+    p.appendChild(mkRow('字体（本机已装）', fcol, 'col'));
+    if (!cfg.mtFonts.length && !mtAutoTried) {
+      mtAutoTried = 1;
+      mtScan(function (list, src) {
+        if (src !== 'api' || !list.length || cfg.mtFonts.length) return;
+        cfg.mtFonts = list.slice(0, 3000);
+        save();
+        mtFillSel(sel, cfg.mtFonts);
+        sel.value = cfg.mtFont || '';
+      });
+    }
+
+    var sw1 = el('button', 'jb-tg' + (cfg.mtRewrite !== false ? ' on' : ''));
+    sw1.type = 'button';
+    sw1.id = 'jb-i-mtrw';
+    var sw2 = el('button', 'jb-tg' + (cfg.mtSmooth !== false ? ' on' : ''));
+    sw2.type = 'button';
+    sw2.id = 'jb-i-mtsm';
+    p.append(mkRow('字体重写（强制用所选字体）', sw1), mkRow('字体平滑（抗锯齿）', sw2));
+
+    var sw = mkMgrp('jb-i-mtst', 0, 1.5, .01, cfg.mtStroke, function (v) { return v.toFixed(2); });
+    var sh = mkMgrp('jb-i-mtsh', 0, 2, .05, cfg.mtShadow, function (v) { return v.toFixed(2); });
+    p.append(mkRow('字体描边粗细', sw.box), mkRow('字体阴影大小', sh.box));
+
+    var cc = el('input');
+    cc.type = 'color';
+    cc.id = 'jb-i-mtc';
+    cc.value = /^#[0-9a-fA-F]{6}/.test(cfg.mtShadowColor) ? cfg.mtShadowColor.slice(0, 7) : '#7c7ccd';
+    p.appendChild(mkRow('字体阴影颜色', cc));
+
+    p.appendChild(el('div', null, '字体渲染预览：永字八法 Aa Bb 0123 中文字体', 'jxb-mt-pv'));
+
+    function pickFont(v) {
+      cfg.mtFont = mtSanName(v);
+      var list = mtFonts();
+      if (cfg.mtFont && list.indexOf(cfg.mtFont) === -1) {
+        list.push(cfg.mtFont);
+        mtSort(list);
+        cfg.mtFonts = list;
+        mtFillSel(sel, list);
+        sel.value = cfg.mtFont;
+      } else if (sel.value !== cfg.mtFont) {
+        sel.value = cfg.mtFont || '';
+      }
+    }
+    function readCfg() {
+      cfg.mtRewrite = sw1.classList.contains('on');
+      cfg.mtSmooth = sw2.classList.contains('on');
+      cfg.mtStroke = sw.val();
+      cfg.mtShadow = sh.val();
+      cfg.mtShadowColor = cc.value || '#7c7ccd';
+      sw.paint();
+      sh.paint();
+      save();
+    }
+    function live() {
+      readCfg();
+      mtVars();
+    }
+    function liveCss() {
+      readCfg();
+      mtVars();
+      if (on('mactype')) applyCss();
+    }
+    sel.addEventListener('change', function () {
+      tin.value = '';
+      pickFont(sel.value);
+      liveCss();
+    });
+    tin.addEventListener('change', function () {
+      var v = mtSanName(tin.value);
+      if (!v) return;
+      pickFont(v);
+      tin.value = '';
+      liveCss();
+    });
+    tin.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); tin.blur(); }
+    });
+    bScan.addEventListener('click', function () {
+      bScan.disabled = true;
+      bScan.textContent = '扫描中…';
+      mtScan(function (list, src) {
+        bScan.disabled = false;
+        bScan.textContent = '扫描本机字体';
+        if (!list.length) { toast('没读到字体列表，可直接手输字体名'); return; }
+        cfg.mtFonts = list.slice(0, 3000);
+        save();
+        mtFillSel(sel, cfg.mtFonts);
+        sel.value = cfg.mtFont;
+        toast(src === 'api'
+          ? '已从系统读到 ' + list.length + ' 个字体'
+          : '当前浏览器不支持系统字体枚举，只探测到 ' + list.length + ' 个常见字体，其余可手动输入');
+      });
+    });
+    sw1.addEventListener('click', function (e) { e.preventDefault(); sw1.classList.toggle('on'); liveCss(); });
+    sw2.addEventListener('click', function (e) { e.preventDefault(); sw2.classList.toggle('on'); liveCss(); });
+    sw.rg.addEventListener('input', live);
+    sh.rg.addEventListener('input', live);
+    cc.addEventListener('input', live);
+
+    var acts = el('div', 'jb-btns');
+    var rst = el('button', 'jb-reset', '恢复默认');
+    rst.type = 'button';
+    rst.style.cssText = 'flex:0 0 auto;padding:8px 11px;font-size:11.5px';
+    rst.addEventListener('click', function () {
+      sw1.classList.add('on');
+      sw2.classList.add('on');
+      sw.rg.value = '.20';
+      sh.rg.value = '.35';
+      cc.value = '#7c7ccd';
+      sel.value = '';
+      tin.value = '';
+      cfg.mtFont = '';
+      liveCss();
+      toast('MacType 参数已恢复默认');
+    });
+    var sv = el('button', 'jb-save', '保存并生效');
+    sv.type = 'button';
+    sv.addEventListener('click', function () {
+      var needOn = !on('mactype');
+      live();
+      flush();
+      mtOpen = false;
+      p.classList.remove('open');
+      if (needOn) { enableKey('mactype', '并已收起设置'); return; }
+      applyCss();
+      updateRows();
+      toast('MacType 设置已保存');
+    });
+    acts.append(rst, sv);
+    p.appendChild(acts);
+    p.appendChild(el('div', 'jb-note', '与「字体美化」互斥，开一个会自动关掉另一个；描边与阴影拖动即时生效；只改网页显示，不动系统字体。与字体美化共用同一套图标保护，图标字体不会被压成方框'));
+    return p;
   }
 
   function buildAccPanel() {
@@ -2915,11 +3652,12 @@
   }
 
   function applyPreset(ps) {
-    if (IS_MOB) return;
+    if (IS_MOB) { toast('手机端不支持预设方案，请逐项开关'); return; }
     cfg.global.master = ps.master !== false;
     for (var q = 0; q < KEYS.length; q++) { if (locked(KEYS[q])) continue; cfg.global[KEYS[q]] = ps.on.indexOf(KEYS[q]) !== -1; }
     enforceVisAll();
     enforcePair();
+    enforcePairs();
     rebuild();
     save();
     flush();
@@ -2933,7 +3671,9 @@
       __jxb: 1, exportedAt: new Date().toISOString(),
       global: cfg.global, pages: cfg.pages, eyeColor: cfg.eyeColor, eyeBgColor: cfg.eyeBgColor, eyeAlpha: cfg.eyeAlpha,
       menuTheme: cfg.menuTheme,
-      autoDarkStart: cfg.autoDarkStart, autoDarkEnd: cfg.autoDarkEnd, autoDarkFollowSystem: cfg.autoDarkFollowSystem
+      autoDarkStart: cfg.autoDarkStart, autoDarkEnd: cfg.autoDarkEnd, autoDarkFollowSystem: cfg.autoDarkFollowSystem,
+      mtFont: cfg.mtFont, mtRewrite: cfg.mtRewrite, mtSmooth: cfg.mtSmooth, mtStroke: cfg.mtStroke,
+      mtShadow: cfg.mtShadow, mtShadowColor: cfg.mtShadowColor, mtFonts: cfg.mtFonts
     }, null, 2);
   }
 
@@ -3013,9 +3753,24 @@
     if (typeof obj.autoDarkStart === 'string') cfg.autoDarkStart = normHM(obj.autoDarkStart, cfg.autoDarkStart);
     if (typeof obj.autoDarkEnd === 'string') cfg.autoDarkEnd = normHM(obj.autoDarkEnd, cfg.autoDarkEnd);
     if (typeof obj.autoDarkFollowSystem === 'boolean') cfg.autoDarkFollowSystem = obj.autoDarkFollowSystem;
+    if (typeof obj.mtFont === 'string') cfg.mtFont = mtSanName(obj.mtFont);
+    if (typeof obj.mtRewrite === 'boolean') cfg.mtRewrite = obj.mtRewrite;
+    if (typeof obj.mtSmooth === 'boolean') cfg.mtSmooth = obj.mtSmooth;
+    if (typeof obj.mtStroke === 'number' && isFinite(obj.mtStroke)) cfg.mtStroke = mtNum(obj.mtStroke, 0, 1.5, .2);
+    if (typeof obj.mtShadow === 'number' && isFinite(obj.mtShadow)) cfg.mtShadow = mtNum(obj.mtShadow, 0, 2, .35);
+    if (typeof obj.mtShadowColor === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(obj.mtShadowColor)) cfg.mtShadowColor = obj.mtShadowColor;
+    if (Array.isArray(obj.mtFonts)) {
+      var mf = [];
+      for (q = 0; q < obj.mtFonts.length && mf.length < 3000; q++) {
+        var mn = mtSanName(obj.mtFonts[q]);
+        if (mn && mf.indexOf(mn) === -1) mf.push(mn);
+      }
+      cfg.mtFonts = mf;
+    }
     var onList = VIS.filter(function (x) { return cfg.global[x] !== false; });
     if (onList.length > 1) enforceVisAll();
     enforcePair();
+    enforcePairs();
     rebuild();
     eyeVar();
     save();
@@ -3151,16 +3906,18 @@
         return;
       }
       var sbKeys = { gdt: 1, sbhide: 1, sbsmart: 1, sbcss: 1 };
-      var closed = [], closedVis = [];
+      var closed = [], closedVis = [], closedMt = [];
       if (type === 'g') {
         var nv = !(cfg.global[key] !== false);
         if (nv && sbKeys[key] === 1) sbClose(key, closed);
         cfg.global[key] = nv;
+        if (nv && PAIRS[key]) pairOff(key, closedMt);
         if (nv && vis) enforceVis(key, closedVis);
         rebuild(); save(); flush();
       } else {
         var cur = pageOv()[key] !== undefined ? pageOv()[key] : (cfg.global[key] !== false);
         if (!cur && sbKeys[key] === 1) sbClose(key, closed);
+        if (!cur && PAIRS[key]) pairOff(key, closedMt);
         setPg(key, !cur);
         if (!cur && vis) enforceVis(key, closedVis);
         flush();
@@ -3168,6 +3925,7 @@
       var nowOn = on(key);
       if (closed.length) toast('已自动关闭「' + closed.join(' / ') + '」：滚动条相关功能互斥');
       else if (closedVis.length) toast('已自动关闭「' + closedVis.join(' / ') + '」：视觉模式只能同时开一个');
+      else if (closedMt.length) toast('已自动关闭「' + closedMt.join(' / ') + '」：与「' + F[key].n + '」互斥，只能开一个');
       if (vis) syncAll(); else syncOne(key);
       if (nowOn && !prevOn && key === 'norefresh' && PTR_SHELL) {
         toast('已开启。但该浏览器的下拉刷新在 App 外壳里实现，网页脚本未必拦得住；若仍会刷新，请到浏览器设置里关掉，或换 Chrome/Edge 验证');
@@ -3184,7 +3942,8 @@
       if (pn) {
         var open = pn.classList.toggle('open');
         if (pk === 'accel') accOpen = open;
-        else adOpen = open;
+        else if (pk === 'autodark') adOpen = open;
+        else if (pk === 'mactype') mtOpen = open;
         if (open) {
           var mm = D.getElementById('jxb-menu');
           if (mm) {
@@ -3242,18 +4001,21 @@
     }, 0);
   }
   function enableKey(fk, tail) {
-    var vis = VIS.indexOf(fk) !== -1, closed = [];
+    var vis = VIS.indexOf(fk) !== -1, closed = [], closedMt = [];
     if (cfg.global.master === false) cfg.global.master = true;
     if (pageMaster() === false) setPg('master', true);
     cfg.global[fk] = true;
+    if (PAIRS[fk]) pairOff(fk, closedMt);
     if (vis) enforceVis(fk, closed);
     rebuild(); save();
     if (!on(fk)) { setPg(fk, true); flush(); }
     if (vis) syncAll(); else syncOne(fk);
     updateRows();
+    flush();
     var t = tail || '并应用所选颜色';
+    var mtTip = closedMt.length ? '；同时关闭「' + closedMt.join(' / ') + '」（与「' + F[fk].n + '」互斥）' : '';
     if (closed.length) toast('已开启「' + F[fk].n + '」' + t + '；同时关闭「' + closed.join(' / ') + '」：视觉模式只能同时开一个');
-    else toast('已开启「' + F[fk].n + '」' + t);
+    else toast('已开启「' + F[fk].n + '」' + t + mtTip);
   }
   function setEye(ck, color, now) {
     if (ck !== 'eyeColor' && ck !== 'eyeBgColor') ck = 'eyeColor';
@@ -3340,13 +4102,13 @@
     if (uiOpen > 0) uiOpen--;
     menuEl = null;
     rows = null; mG = null; mP = null; eyeBtns = null;
-    gridBox = null; accPanel = null; adPanel = null; filterTx = '';
+    gridBox = null; accPanel = null; adPanel = null; mtPanel = null; filterTx = '';
     unlockScroll();
     detachEsc();
     popFilter();
   }
 
-  var gridBox = null, accPanel = null, adPanel = null;
+  var gridBox = null, accPanel = null, adPanel = null, mtPanel = null;
 
   function byName(a, b) {
     var x = F[a].n, y = F[b].n;
@@ -3406,7 +4168,7 @@
     while (gridBox.firstChild) gridBox.removeChild(gridBox.firstChild);
     rows = Object.create(null);
     eyeBtns = [];
-    accPanel = null; adPanel = null;
+    accPanel = null; adPanel = null; mtPanel = null;
     for (gi = 0; gi < GROUPS.length; gi++) {
       if (!ordCache) ordCache = [];
       ks = ordCache[gi] || (ordCache[gi] = sortGroup(GROUPS[gi].k));
@@ -3423,7 +4185,7 @@
         picked++;
         ft = F[key];
         row = el('div', 'jb-row' + (on(key) ? ' hot' : '') + (cMaster ? '' : ' off'));
-        if (key === 'accel' || key === 'autodark') row.dataset.panel = key;
+        if (key === 'accel' || key === 'autodark' || key === 'mactype') row.dataset.panel = key;
 
         nm = el('div', 'jb-nm');
         nm.title = ft.t || ft.n;
@@ -3457,6 +4219,7 @@
 
         if (key === 'accel') { if (!accPanel) accPanel = buildAccPanel(); gridBox.appendChild(accPanel); }
         else if (key === 'autodark') { if (!adPanel) adPanel = buildAdPanel(); gridBox.appendChild(adPanel); }
+        else if (key === 'mactype') { if (!mtPanel) mtPanel = buildMtPanel(); gridBox.appendChild(mtPanel); }
       }
     }
     if (parts.length && !nameMode && picked) {
@@ -3532,7 +4295,7 @@
     f.appendChild(mrow);
 
     gridBox = el('div', 'jb-gd');
-    accPanel = null; adPanel = null;
+    accPanel = null; adPanel = null; mtPanel = null;
     renderGrid();
     f.appendChild(gridBox);
 
@@ -3596,7 +4359,7 @@
     if (menuEl || D.getElementById('jxb-ov')) { closeMenu(); return; }
     ensureMenuCss();
     applyTheme();
-    accOpen = false; adOpen = false; preOpen = false; cfgOpen = false; thOpen = false;
+    accOpen = false; adOpen = false; mtOpen = false; preOpen = false; cfgOpen = false; thOpen = false;
     pushFilter(); lockScroll();
     escFn = function (e) {
       if (e.key !== 'Escape') return;
@@ -3621,7 +4384,7 @@
       ovMO = new MutationObserver(function () {
         if (menuEl && !menuEl.isConnected) closeMenu();
       });
-      ovMO.observe(docEl(), { childList: true, subtree: true });
+      ovMO.observe(mountEl(), { childList: true });
     } catch {}
   }
 
@@ -3647,18 +4410,28 @@
     adSync();
     accelSync();
     if (D.readyState === 'loading') {
+      fSweep(false, 6, 0);
+      var fTick = setInterval(function () {
+        if (!fWant() || D.readyState !== 'loading') { clearInterval(fTick); fTick = 0; return; }
+        fSweep(false, 4, 0);
+      }, 120);
       once(D, 'DOMContentLoaded', function () {
+        if (fTick) { clearInterval(fTick); fTick = 0; }
         var head = headEl();
-        if (!head) return;
-        var list = D.querySelectorAll('style[id^="jxb-"]');
-        for (var q = 0; q < list.length; q++) if (list[q].parentNode !== head) head.appendChild(list[q]);
+        if (head) {
+          var list = D.querySelectorAll('style[id^="jxb-"]');
+          for (var q = 0; q < list.length; q++) if (list[q].parentNode !== head) head.appendChild(list[q]);
+        }
         watchHead();
         keepLast();
-        fSweep(true);
+        fSweep(false, 30, 0);
+        if (dkOn) dkCollect();
       });
+    } else {
+      fSweep(true, 30);
+      if (dkOn) dkCollect();
     }
     watchHead();
-    if (D.readyState !== 'loading') fSweep(true);
     try {
       if (mark) {
         var dmo = new MutationObserver(function () {
