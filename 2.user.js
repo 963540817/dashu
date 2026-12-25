@@ -2,11 +2,12 @@
 // @name         网页个人美化（多功能）
 // @description  大叔个人自用网页美化脚本
 // @author       江小白
-// @version      9
+// @version      10
 // @match        *://*/*
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_registerMenuCommand
+// @grant        unsafeWindow
 // @noframes
 // @run-at       document-start
 // @namespace    https://greasyfork.org/users/694396
@@ -509,6 +510,7 @@
     for (var q = 0; q < recs.length; q++) {
       var r = recs[q], tg = r.target, a = r.addedNodes, b = r.removedNodes, x, nd;
       if (tg === cssEl) continue;
+      if (r.type === 'characterData') { if (tg && tg.nodeName === 'STYLE' && !fRcT && fWant() && /content\s*:/i.test(tg.textContent || '')) rc = 1; continue; }
       if (tg && tg.nodeName === 'STYLE') {
         if (!fRcT && /content\s*:/i.test(tg.textContent || '')) rc = 1;
         continue;
@@ -647,7 +649,7 @@
     SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, HEAD: 1, TITLE: 1, META: 1, LINK: 1, SVG: 1, CANVAS: 1,
     VIDEO: 1, AUDIO: 1, IFRAME: 1, EMBED: 1, OBJECT: 1, MAP: 1, AREA: 1, PICTURE: 1, SOURCE: 1, TRACK: 1
   };
-  var FONT_SKIP_CLS = /ico|fa-|glyph|emoji|sym|anticon|bi-|glyphicon|wi-/;
+  var FONT_SKIP_CLS = /ico|fa-|glyph|emoji|sym|anticon|bi-|glyphicon|wi-/i;
   var fWalkFilter = null;
   try {
     var _NF = W.NodeFilter;
@@ -672,6 +674,7 @@
     }
   } catch { fFilterDone = null; }
   var fSweepAt = 0, fRun = 0, fAgain = false, fAgainF = 0, fPend = [], fDefer = [], fFlushT = 0, fDrop = 0, fReAt = 0, fRcT = 0;
+  var F_RC_CAP = 6789;
   var fCache = Object.create(null), fCacheN = 0;
   var fGcsE = 0, F_GCS_E = 1200;
   var UI_SKIP_SEL = '#jxb-ov,#jxb-bar,#jxb-toast,#jxb-tm-pop,#jxb-eye-pop,#jxb-eye-mix,#jxb-mt-pv';
@@ -700,21 +703,28 @@
     return false;
   }
   function fSet(e, a, v) { try { if (v) e.setAttribute(a, ''); else e.removeAttribute(a); } catch {} }
-  function fMark(e, redo) {
+  function fPseudoIcon(e) {
+    var s;
+    try { s = getComputedStyle(e, '::before'); if (fContentIcon(s.content, s.fontFamily)) return true; } catch {}
+    try { s = getComputedStyle(e, '::after'); if (fContentIcon(s.content, s.fontFamily)) return true; } catch {}
+    return false;
+  }
+  function fMark(e, redo, inShadow) {
     if (!e || e.nodeType !== 1) return 0;
     if (e.__jbCk === 1 && !redo) return 0;
     e.__jbCk = 1;
     if (e.hasAttribute('data-jxb-ic')) return 0;
     if (FONT_SKIP_TAG[e.tagName] === 1) return 0;
-    var isTx = e.hasAttribute('data-jxb-tx');
+    var sh = inShadow === 1;
+    var isTx = sh && e.hasAttribute('data-jxb-tx');
     if (!isTx) {
       var tk = fHasText(e);
       if (tk === 2) { fSet(e, 'data-jxb-ic', 1); return 0; }
       if (!tk) return 0;
     }
     var cl = e.getAttribute('class');
-    if (cl && FONT_SKIP_CLS.test(cl.toLowerCase())) return 0;
-    var sig = e.tagName + '\u0001' + (cl || '') + '\u0001' + (e.childElementCount ? 1 : 0);
+    if (cl && FONT_SKIP_CLS.test(cl)) return 0;
+    var sig = sh ? e.tagName + '\u0001' + (cl || '') + '\u0001' + (e.childElementCount ? 1 : 0) : e.tagName + '\u0001' + (cl || '');
     var hit = fCache[sig];
     if (isTx) {
       if (!redo || hit === 2) return 0;
@@ -725,13 +735,19 @@
       else if (fCacheN < 6000) { fCache[sig] = 2; fCacheN++; }
       return 0;
     }
-    if (hit === 2) { fSet(e, 'data-jxb-tx', 1); return 1; }
     if (hit === 1) { fSet(e, 'data-jxb-ic', 1); return 0; }
+    if (hit === 2) { if (sh) fSet(e, 'data-jxb-tx', 1); return 1; }
     if (fGcsE >= F_GCS_E) { e.__jbCk = 0; if (fDefer.length < 6000) fDefer.push(e); if (!fFlushT) fFlushT = setTimeout(fFlush, 200); return 0; }
     fGcsE++;
-    if (fIconCarrier(e)) { if (fCacheN < 6000) { fCache[sig] = 1; fCacheN++; } fSet(e, 'data-jxb-ic', 1); return 0; }
+    var icon = sh ? fIconCarrier(e) : fPseudoIcon(e);
+    if (icon) {
+      if (fCacheN < 6000) { fCache[sig] = 1; fCacheN++; }
+      if (!sh) fSet(e, 'data-jxb-tx', 0);
+      fSet(e, 'data-jxb-ic', 1);
+      return 0;
+    }
     if (fCacheN < 6000) { fCache[sig] = 2; fCacheN++; }
-    fSet(e, 'data-jxb-tx', 1);
+    if (sh) fSet(e, 'data-jxb-tx', 1);
     return 1;
   }
 
@@ -798,7 +814,7 @@
       if (now - fReAt > 3000) { fReAt = now; fSweep(false, 8, 0); }
     } else fDrop = 0;
   }
-  function fSweep(force, bud, gap) {
+  function fSweep(force, bud, gap, cap) {
     if (!fWant()) return;
     var now = Date.now();
     if (!force && now - fSweepAt < (gap == null ? 900 : gap)) return;
@@ -809,9 +825,9 @@
     var root = bodyEl() || docEl();
     if (!root) return;
     var walker;
-    try { walker = D.createTreeWalker(root, 1, force ? fWalkFilter : fFilterDone); } catch { return; }
+    try { walker = D.createTreeWalker(root, 1, null); } catch { return; }
     var re = force ? 1 : 0, first = bud || 10;
-    var idx = 0, lim = 20000, t0 = performance.now(), e2, n;
+    var idx = 0, lim = cap || 20000, t0 = performance.now(), e2, n;
     fRun = 1;
     fMark(root, re);
     while (idx < lim) {
@@ -826,7 +842,7 @@
       if (fAgain) { fAgain = false; fSweepAt = 0; fSweep(fAgainF === 1, 20, 0); fAgainF = 0; }
       return;
     }
-    soon(function step() {
+    idle(function step() {
       if (!fWant() || !fRun) { fRun = 0; return; }
       var s0 = performance.now();
       fGcsE = 0;
@@ -835,9 +851,9 @@
         if (!n) { idx = lim; break; }
         idx++;
         fMark(n, re);
-        if ((idx & 31) === 0 && performance.now() - s0 > 8) break;
+        if ((idx & 31) === 0 && performance.now() - s0 > 6) break;
       }
-      if (idx < lim) { soon(step); return; }
+      if (idx < lim) { idle(step); return; }
       fRun = 0;
       if (fAgain) { fAgain = false; fSweepAt = 0; fSweep(fAgainF === 1, 20, 0); fAgainF = 0; }
     });
@@ -849,28 +865,9 @@
   function fRcRun() {
     fRcT = 0;
     if (!fWant()) return;
-    fShRescan();
-    var l;
-    try { l = D.querySelectorAll('[data-jxb-tx]'); } catch { return; }
-    var n = l.length;
-    if (!n) {
-      fCache = Object.create(null); fCacheN = 0;
-      if (Date.now() - fSweepAt > 2000) fSweep(true);
-      return;
-    }
-    fCache = Object.create(null); fCacheN = 0; fGcsE = 0;
-    var i = 0;
-    idle(function step() {
-      if (!fWant()) return;
-      var t0 = performance.now();
-      fGcsE = 0;
-      while (i < n) {
-        var e = l[i++];
-        if (e.isConnected) fMark(e, 1);
-        if (performance.now() - t0 > 5) break;
-      }
-      if (i < n) idle(step);
-    });
+    if (shList.length) fShRescan();
+    fCache = Object.create(null); fCacheN = 0;
+    if (Date.now() - fSweepAt > 2000) fSweep(true, 400, 0, F_RC_CAP);
   }
 
   var fShN = 0, fShQ = [], fShT = 0;
@@ -945,7 +942,7 @@
     for (;;) {
       e2 = w.nextNode();
       if (!e2) { r.__jbW2 = null; if (re) r.__jbRS = 0; break; }
-      fMark(e2, re);
+      fMark(e2, re, 1);
       i++;
       if (i >= 400) { fShCont(r); break; }
       if ((i & 7) === 0 && performance.now() - t0 > 5) { fShCont(r); break; }
@@ -2388,7 +2385,7 @@
       allow_external: true, allow_query: true, animation: true, delay_hover: 65, hints: true,
       exclude_keyword: 'account\nadmin\naudit\nattach\nauth\nbuy\ncart\nchat\ncheckout\nconfirm\ncreate\ndelete\ndownload\ndoubleclick\nexit\nexport\nfollow\ngoogleads\nlogin\nlogout\nmanage\nmessage\npassword\npay\npayment\nprofile\npublish\npurchase\nregister\nremove\nreset\nsave\nsettings\nshare\nsignin\nsignout\nsignup\nsubmit\nupload'
     };
-    for (var dk in DEF) if (g(dk) === undefined) s(dk, DEF[dk]);
+    if (g('__sd') !== 1) { for (var dk in DEF) if (g(dk) === undefined) s(dk, DEF[dk]); s('__sd', 1); }
     var DL = { pdf: 1, zip: 1, rar: 1, '7z': 1, exe: 1, dmg: 1, apk: 1, mp4: 1, mp3: 1, iso: 1, torrent: 1, doc: 1, docx: 1, xls: 1, xlsx: 1, ppt: 1, pptx: 1, csv: 1, gz: 1, tar: 1, wav: 1, flac: 1, mkv: 1, avi: 1 };
     var started = false, cur = null;
     var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -3031,6 +3028,38 @@
   }
 
   var MT_KEEP = '（保留网页原字体）';
+  var MT_PAIRS = [
+    ['DengXian', '等线'],
+    ['FangSong', '仿宋'],
+    ['SimHei', '黑体'],
+    ['KaiTi', '楷体'],
+    ['SimSun', '宋体'],
+    ['NSimSun', '新宋体'],
+    ['Microsoft YaHei', '微软雅黑'],
+    ['Microsoft JhengHei', '微軟正黑體'],
+    ['MingLiU-ExtB', '細明體-ExtB'],
+    ['PMingLiU-ExtB', '新細明體-ExtB'],
+    ['MingLiU_HKSCS-ExtB', '細明體_HKSCS-ExtB'],
+    ['LXGW WenKai', '霞鹜文楷'],
+    ['LXGW WenKai Mono', '霞鹜文楷等宽'],
+    ['Yuppy SC', '雅痞-简'],
+    ['MF LangQian (Noncommercial)', '造字工房朗倩（非商用）']
+  ];
+  var MT_CN = {}, MT_EN = {};
+  (function () {
+    for (var q = 0; q < MT_PAIRS.length; q++) {
+      MT_CN[MT_PAIRS[q][0].toLowerCase()] = MT_PAIRS[q][1];
+      MT_EN[MT_PAIRS[q][1]] = MT_PAIRS[q][0];
+    }
+  })();
+  function mtCanon(nm) {
+    var v = String(nm == null ? '' : nm).replace(/\s+/g, ' ').trim();
+    return MT_CN[v.toLowerCase()] || v;
+  }
+  function mtLabel(nm) {
+    var en = MT_EN[nm];
+    return en ? nm + '（' + en + '）' : nm;
+  }
   var MT_PROBE = ['微软雅黑', 'Microsoft YaHei', 'Microsoft YaHei UI', '微软雅黑 Light', '宋体', 'SimSun', '新宋体', 'NSimSun',
     '黑体', 'SimHei', '等线', 'DengXian', '等线 Light', '楷体', 'KaiTi', '仿宋', 'FangSong', '幼圆', 'YouYuan', '隶书', 'LiSu',
     '华文细黑', 'STXihei', '华文楷体', 'STKaiti', '华文宋体', 'STSong', '华文中宋', 'STZhongsong', '华文琥珀', 'STHupo', '华文彩云', 'STCaiyun',
@@ -3046,7 +3075,20 @@
     'Palatino Linotype', 'Book Antiqua', 'Garamond', 'Candara', 'Corbel', 'Lucida Console', 'Lucida Sans Unicode',
     'MS Gothic', 'MS Mincho', 'Yu Gothic', 'Yu Mincho', 'Meiryo', 'Segoe Print', 'Segoe Script', 'Ink Free',
     'Comic Sans MS', 'Impact', 'Franklin Gothic Medium', 'Century Gothic', 'Constantia', 'Rockwell', 'Tahoma Bold',
-    'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', 'Fira Code', 'Source Code Pro', 'Roboto', 'Open Sans', 'Noto Sans', 'Inter'];
+    'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', 'Fira Code', 'Source Code Pro', 'Roboto', 'Open Sans', 'Noto Sans', 'Inter',
+    '微软雅黑 UI', '微软雅黑 Semibold', '等线 Bold', '楷体_GB2312', '仿宋_GB2312', '宋体-方正超大字符集',
+    '思源柔黑', '思源等宽', '更纱宋体', '更纱黑体 Mono', '霞鹜新晰黑', '霞鹜漫黑', '霞鹜文楷 GB',
+    '阿里巴巴普惠体 2.0', '阿里妈妈东方大楷', '阿里妈妈数黑体', '阿里妈妈方圆体', 'MiSans VF', '小米兰亭 Pro',
+    '鸿蒙 Sans', 'HarmonyOS Sans', 'OPPO Sans 3.0', 'vivo Sans', '腾讯体', '腾讯新闻体', '抖音美好体',
+    '钉钉进步体', '夸克体', '京东朗正体', '美团袋鼠体', '站酷高端黑', '站酷酷黑', '站酷快乐体', '站酷庆科黄油体',
+    '站酷文艺体', '包图小白体', '庞门正道标题体', '庞门正道粗书体', '优设标题黑', '优设好字体', '江西拙楷',
+    '京華老宋体', '寒蝉手札', '寒蝉正楷体', '演示春风楷', '演示秋鸿楷', '悠然小楷', '三极行楷', '三极昌平体',
+    '钟齐志莽行书', '钟齐马善政毛笔楷书', '汉仪润圆', '汉仪旗黑 55S', '方正悠黑', '方正书宋', '方正仿宋',
+    '方正黑体', '方正楷体', '方正兰亭圆', '方正清刻本悦宋', '华文宋体 Bold', '文泉驿微米黑', '文泉驿正黑',
+    '经典行楷', '经典中圆简', '经典粗黑简', '汉仪中黑简', '汉仪书宋简', '汉仪楷体简', '汉仪菱心体简',
+    '崋康POP体', '崋康少女文字', '张海山锐线体', '锐字真言体', '锐字潮牌真言体', '沐瑶随心手写体',
+    '清松手写体', '莫大毛笔体', '钟齐流江毛草', '李旭科书法', '极影毁片圆', '极影毁片辉宋',
+    '中国龙行书', '中国龙新魏碑', '联合黑体', '金桥简', '汉真广标', '方正大黑', '方正小标宋'];
   var MT_GENERIC = {
     serif: 1, 'sans-serif': 1, monospace: 1, cursive: 1, fantasy: 1, 'system-ui': 1,
     'ui-serif': 1, 'ui-sans-serif': 1, 'ui-monospace': 1, 'ui-rounded': 1, 'emoji': 1, 'math': 1, 'fangsong': 1,
@@ -3173,7 +3215,7 @@
     return out;
   }
   function mtProbe(list) {
-    var ctx = mtCtxGet(), out = [], q, b, nm, hit;
+    var ctx = mtCtxGet(), out = [], q, b, nm, nn, hit;
     if (!ctx || !list) return out;
     var test = 'mmmmmmmmmmlliW MQ@#中文字体测试';
     var bases = ['monospace', 'serif', 'sans-serif'], ref = [];
@@ -3181,9 +3223,11 @@
       for (b = 0; b < bases.length; b++) { ctx.font = '64px ' + bases[b]; ref[b] = ctx.measureText(test).width; }
       for (q = 0; q < list.length; q++) {
         nm = list[q];
+        nn = String(nm).replace(/["\\\r\n\t]/g, '');
+        if (!nn) continue;
         hit = false;
         for (b = 0; b < bases.length; b++) {
-          ctx.font = '64px "' + nm.replace(/"/g, '') + '",' + bases[b];
+          ctx.font = '64px "' + nn + '",' + bases[b];
           if (Math.abs(ctx.measureText(test).width - ref[b]) > .01) { hit = true; break; }
         }
         if (hit) out.push(nm);
@@ -3191,33 +3235,248 @@
     } catch {}
     return out;
   }
-  function mtApiQuery() {
-    try {
-      if (!W.isSecureContext) return null;
-      var p = null;
-      if (typeof W.queryLocalFonts === 'function') p = W.queryLocalFonts({ persistentAccess: true });
-      else if (W.navigator && W.navigator.fonts && typeof W.navigator.fonts.query === 'function') p = W.navigator.fonts.query({ persistentAccess: true });
-      return (p && typeof p.then === 'function') ? p : null;
-    } catch { return null; }
+  var MT_ERR = '';
+  function mtWorlds() {
+    var ws = [];
+    try { if (typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow !== W) ws.push(unsafeWindow); } catch {}
+    ws.push(W);
+    return ws;
   }
-  function mtProbeScan() { return mtSort(mtProbe(mtProbePool())); }
-  function mtScan(cb) {
-    var p = mtApiQuery();
-    if (!p) { cb(mtProbeScan(), 'probe'); return; }
-    p.then(function (list) {
-      var out = [], seen = Object.create(null), q, nm, key;
-      list = list || [];
-      for (q = 0; q < list.length; q++) {
-        nm = mtSanName(list[q] && (list[q].family || list[q].fullName));
-        if (!nm) continue;
-        key = nm.toLowerCase();
-        if (seen[key]) continue;
-        seen[key] = 1;
-        out.push(nm);
+  function mtApiQuery() {
+    var ws = mtWorlds(), q, w, p, nf;
+    for (q = 0; q < ws.length; q++) {
+      w = ws[q];
+      if (!w) continue;
+      p = null;
+      try { if (typeof w.queryLocalFonts === 'function') p = w.queryLocalFonts(); } catch (e) { MT_ERR = (e && e.name) || 'Error'; }
+      if (!p || typeof p.then !== 'function') {
+        p = null;
+        try {
+          nf = w.navigator && w.navigator.fonts;
+          if (nf && typeof nf.query === 'function') p = nf.query();
+        } catch (e2) { MT_ERR = MT_ERR || (e2 && e2.name) || 'Error'; }
       }
-      if (out.length) cb(mtSort(out), 'api');
-      else cb(mtProbeScan(), 'probe');
-    }, function () { cb(mtProbeScan(), 'probe'); });
+      if (p && typeof p.then === 'function') return p;
+    }
+    return null;
+  }
+  var MT_PC = null;
+  function mtProbeScan() { return MT_PC || (MT_PC = mtSort(mtProbe(mtProbePool()))); }
+  function mtNameTable(v, ab, faceOff) {
+    if (faceOff + 12 > ab.byteLength) return null;
+    var num = v.getUint16(faceOff + 4), nameOff = -1, q, p, tag;
+    for (q = 0; q < num; q++) {
+      p = faceOff + 12 + q * 16;
+      if (p + 16 > ab.byteLength) break;
+      tag = String.fromCharCode(v.getUint8(p), v.getUint8(p + 1), v.getUint8(p + 2), v.getUint8(p + 3));
+      if (tag === 'name') { nameOff = v.getUint32(p + 8); break; }
+    }
+    if (nameOff < 0 || nameOff + 6 > ab.byteLength) return null;
+    var count = v.getUint16(nameOff + 2), strOff = nameOff + v.getUint16(nameOff + 4);
+    var rec = {}, q2, s, i;
+    for (q2 = 0; q2 < count; q2++) {
+      p = nameOff + 6 + q2 * 12;
+      if (p + 12 > ab.byteLength) break;
+      var plat = v.getUint16(p), enc = v.getUint16(p + 2), lang = v.getUint16(p + 4);
+      var nid = v.getUint16(p + 6), len = v.getUint16(p + 8), off = v.getUint16(p + 10);
+      if (!len || strOff + off + len > ab.byteLength) continue;
+      s = '';
+      try {
+        if (plat === 3 && (enc === 1 || enc === 10)) {
+          for (i = 0; i + 1 < len; i += 2) s += String.fromCharCode(v.getUint16(strOff + off + i));
+        } else if (plat === 1 && enc === 0) {
+          for (i = 0; i < len; i++) s += String.fromCharCode(v.getUint8(strOff + off + i));
+        } else continue;
+      } catch (e) { continue; }
+      s = s.replace(/\u0000/g, '').trim();
+      if (!s) continue;
+      var k = plat + '|' + nid + '|' + lang;
+      if (!rec[k]) rec[k] = s;
+    }
+    return rec;
+  }
+  function mtPickName(rec, ids, langs) {
+    var a, b, v;
+    for (a = 0; a < ids.length; a++) {
+      for (b = 0; b < langs.length; b++) {
+        v = rec['3|' + ids[a] + '|' + langs[b]] || rec['1|' + ids[a] + '|' + langs[b]];
+        if (v) return v;
+      }
+    }
+    return '';
+  }
+  function mtNamesFromBuf(ab, ps) {
+    if (!ab || ab.byteLength < 12) return null;
+    var v = new DataView(ab);
+    var sig = String.fromCharCode(v.getUint8(0), v.getUint8(1), v.getUint8(2), v.getUint8(3));
+    var offs = [0], q;
+    if (sig === 'ttcf') {
+      var n = v.getUint32(8);
+      offs = [];
+      for (q = 0; q < n && q < 64; q++) offs.push(v.getUint32(12 + q * 4));
+    }
+    var best = null, first = null, item;
+    for (q = 0; q < offs.length; q++) {
+      var rec = mtNameTable(v, ab, offs[q]);
+      if (!rec) continue;
+      var zh = mtPickName(rec, [16, 1], [2052, 1028, 3076, 3072]) || mtPickName(rec, [4], [2052, 1028, 3076]);
+      var en = mtPickName(rec, [16, 1], [1033]) || mtPickName(rec, [4], [1033]);
+      var p = mtPickName(rec, [6], [1033, 2052]);
+      item = { zh: zh, en: en, ps: p };
+      if (!first) first = item;
+      if (ps && p && p.toLowerCase() === String(ps).toLowerCase()) { best = item; break; }
+      if (!best && zh && zh !== en) best = item;
+    }
+    return best || first;
+  }
+  function mtReadName(fd) {
+    return new Promise(function (resolve) {
+      try {
+        if (!fd || typeof fd.blob !== 'function') return resolve(null);
+        fd.blob().then(function (b) {
+          if (!b || typeof b.arrayBuffer !== 'function') return resolve(null);
+          b.arrayBuffer().then(function (ab) {
+            var r = null;
+            try { r = mtNamesFromBuf(ab, fd.postscriptName); } catch (e) { r = null; }
+            resolve(r);
+          }, function () { resolve(null); });
+        }, function () { resolve(null); });
+      } catch (e) { resolve(null); }
+    });
+  }
+  function mtReadAll(list, cb) {
+    var out = [], i = 0, BATCH = 4;
+    function step() {
+      if (i >= list.length) { cb(out); return; }
+      var jobs = [], q;
+      for (q = i; q < list.length && q < i + BATCH; q++) jobs.push(mtReadName(list[q]));
+      i += jobs.length;
+      Promise.all(jobs).then(function (res) {
+        for (var k = 0; k < res.length; k++) out.push(res[k]);
+        setTimeout(step, 0);
+      }, function () { cb(out); });
+    }
+    step();
+  }
+  function mtFinish(out) {
+    var has = Object.create(null), fpSet = Object.create(null), q, nm, f, k, need = false;
+    for (q = 0; q < out.length; q++) has[out[q].toLowerCase()] = 1;
+    var probe = mtProbeScan();
+    for (q = 0; q < probe.length; q++) if (!has[probe[q].toLowerCase()]) { need = true; break; }
+    if (!need) return mtSort(out);
+    for (q = 0; q < out.length; q++) { f = mtFp(out[q]); if (f) fpSet[f] = 1; }
+    for (q = 0; q < probe.length; q++) {
+      nm = probe[q]; k = nm.toLowerCase();
+      if (has[k]) continue;
+      f = mtFp(nm);
+      if (!f || f === mtFpFallback() || fpSet[f]) continue;
+      fpSet[f] = 1; has[k] = 1;
+      out.push(nm);
+    }
+    return mtSort(out);
+  }
+  var mtFpCv = null, mtFpCtx = null, MT_FP_BASE = '';
+  var MT_FP_TEXT = '永字八法 Aa8@中';
+  var MT_FP_W = 320, MT_FP_H = 48;
+  function mtFp(name) {
+    if (!mtFpCtx) {
+      try {
+        mtFpCv = D.createElement('canvas');
+        mtFpCv.width = MT_FP_W; mtFpCv.height = MT_FP_H;
+        mtFpCtx = mtFpCv.getContext('2d', { willReadFrequently: true }) || mtFpCv.getContext('2d');
+      } catch (e) { mtFpCtx = null; }
+      if (!mtFpCtx) return '';
+    }
+    try {
+      var c = mtFpCtx, d, h = 5381, i, a;
+      c.clearRect(0, 0, MT_FP_W, MT_FP_H);
+      c.fillStyle = '#000';
+      c.textBaseline = 'top';
+      c.font = '32px "' + String(name).replace(/["\\\r\n\t]/g, '') + '",monospace';
+      c.fillText(MT_FP_TEXT, 0, 0);
+      d = c.getImageData(0, 0, MT_FP_W, MT_FP_H).data;
+      for (i = 3; i < d.length; i += 4) { a = d[i]; if (a) h = ((h * 33) ^ a) >>> 0; }
+      return h.toString(36) + '.' + Math.round(c.measureText(MT_FP_TEXT).width * 100);
+    } catch (e2) { return ''; }
+  }
+  function mtFpFallback() {
+    if (!MT_FP_BASE) MT_FP_BASE = mtFp('jxb-no-such-font-zzz');
+    return MT_FP_BASE;
+  }
+  function mtBuild(api) {
+    var base = mtFpFallback(), q, i, f, nm, k, arr;
+    var fpApi = Object.create(null), fpDone = Object.create(null), used = Object.create(null);
+    var out = [], has = Object.create(null);
+    if (!base) return mtSort(mtMerge(api, mtProbeScan()));
+    for (q = 0; q < api.length; q++) {
+      f = mtFp(api[q]);
+      if (!f || f === base) continue;
+      arr = fpApi[f] || (fpApi[f] = []);
+      arr.push(api[q]);
+    }
+    for (q = 0; q < MT_PROBE.length; q++) {
+      nm = MT_PROBE[q];
+      k = nm.toLowerCase();
+      if (has[k]) continue;
+      f = mtFp(nm);
+      if (!f || f === base || fpDone[f]) continue;
+      fpDone[f] = 1; has[k] = 1;
+      out.push(nm);
+      arr = fpApi[f];
+      if (arr) for (i = 0; i < arr.length; i++) used[arr[i].toLowerCase()] = 1;
+    }
+    for (q = 0; q < api.length; q++) {
+      nm = api[q];
+      if (used[nm.toLowerCase()]) continue;
+      nm = mtCanon(nm);
+      k = nm.toLowerCase();
+      if (has[k]) continue;
+      has[k] = 1;
+      out.push(nm);
+    }
+    return mtSort(out);
+  }
+  function mtMerge(a, b) {
+    var seen = Object.create(null), out = [], q, v, k;
+    for (q = 0; q < a.length; q++) { v = a[q]; k = v.toLowerCase(); if (!seen[k]) { seen[k] = 1; out.push(v); } }
+    for (q = 0; q < b.length; q++) { v = b[q]; k = v.toLowerCase(); if (!seen[k]) { seen[k] = 1; out.push(v); } }
+    return out;
+  }
+  function mtScan(cb) {
+    MT_PC = null;
+    MT_ERR = '';
+    var p = mtApiQuery();
+    if (!p) { cb(mtProbeScan(), 'unsupported'); return; }
+    p.then(function (list) {
+      list = list || [];
+      if (!list.length) { cb(mtProbeScan(), 'empty'); return; }
+      mtReadAll(list, function (infos) {
+        var out = [], seen = Object.create(null), api = [], ok = 0, q2, fd, info, zh, en, fam, k, raw;
+        for (q2 = 0; q2 < list.length; q2++) {
+          fd = list[q2];
+          info = infos[q2];
+          raw = mtSanName(fd && (fd.family || fd.fullName));
+          if (raw) api.push(raw);
+          if (info && (info.zh || info.en)) ok++;
+          zh = info && info.zh ? mtSanName(info.zh) : '';
+          en = info && info.en ? mtSanName(info.en) : '';
+          fam = zh || en || raw;
+          if (!fam) continue;
+          if (zh && en && zh !== en) { MT_EN[zh] = en; MT_CN[en.toLowerCase()] = zh; }
+          k = fam.toLowerCase();
+          if (seen[k]) continue;
+          seen[k] = 1;
+          out.push(fam);
+        }
+        if (ok) { cb(mtFinish(out), 'api'); return; }
+        var built = api.length ? mtBuild(api) : [];
+        if (built.length) cb(built, 'fprint');
+        else cb(mtProbeScan(), 'empty');
+      });
+    }, function (err) {
+      var n = (err && err.name) || MT_ERR || '';
+      cb(mtProbeScan(), (n === 'NotAllowedError' || n === 'SecurityError' || n === 'AbortError') ? 'denied' : 'fail:' + n);
+    });
   }
   function mtFonts() {
     var a = Array.isArray(cfg.mtFonts) ? cfg.mtFonts : [];
@@ -3232,7 +3491,7 @@
     try { frag = D.createDocumentFragment(); } catch { frag = null; }
     (frag || sel).appendChild(o0);
     for (q = 0; q < list.length; q++) {
-      o = el('option', null, list[q]);
+      o = el('option', null, mtLabel(list[q]));
       o.value = list[q];
       (frag || sel).appendChild(o);
     }
@@ -3269,7 +3528,7 @@
     tin.setAttribute('autocomplete', 'off');
     var bScan = el('button', 'jb-mbtn', '扫描本机字体');
     bScan.type = 'button';
-    bScan.title = '通过浏览器字体枚举接口读取本机已安装字体（首次会弹一次授权）；浏览器不支持时才退回常见字体探测';
+    bScan.title = "读取本机已安装字体：优先直接解析字体文件的名称表（中文名最准），不行再用渲染指纹配对（首次会弹一次授权）";
     line.append(tin, bScan);
     fcol.append(sel, line);
     p.appendChild(mkRow('字体（本机已装）', fcol, 'col'));
@@ -3305,7 +3564,7 @@
     p.appendChild(el('div', null, '字体渲染预览：永字八法 Aa Bb 0123 中文字体', 'jxb-mt-pv'));
 
     function pickFont(v) {
-      cfg.mtFont = mtSanName(v);
+      cfg.mtFont = mtCanon(mtSanName(v));
       var list = mtFonts();
       if (cfg.mtFont && list.indexOf(cfg.mtFont) === -1) {
         list.push(cfg.mtFont);
@@ -3359,12 +3618,19 @@
         bScan.textContent = '扫描本机字体';
         if (!list.length) { toast('没读到字体列表，可直接手输字体名'); return; }
         cfg.mtFonts = list.slice(0, 3000);
+        cfg.mtFont = mtCanon(cfg.mtFont);
         save();
         mtFillSel(sel, cfg.mtFonts);
         sel.value = cfg.mtFont;
-        toast(src === 'api'
-          ? '已从系统读到 ' + list.length + ' 个字体'
-          : '当前浏览器不支持系统字体枚举，只探测到 ' + list.length + ' 个常见字体，其余可手动输入');
+        var s = String(src || ''), msg;
+        if (s === 'api') msg = '已读到 ' + list.length + ' 个字体（直接解析字体文件，中文名准确）';
+        else if (s === 'fprint') msg = '读不到字体文件，已用渲染指纹配对，共 ' + list.length + ' 个字体';
+        else if (s === 'denied') msg = '字体权限被拒：再点一次「扫描本机字体」，在弹窗里点「允许」；若弹窗不再出现，点地址栏左侧图标→网站设置→字体→允许';
+        else if (s === 'unsupported') msg = '没有字体枚举接口（手机浏览器/非 Chromium 内核），只探测到 ' + list.length + ' 个常见字体，其余可手动输入';
+        else msg = '读取系统字体失败' + (s.indexOf('fail:') === 0 ? '（' + s.slice(5) + '）' : '（清单为空）') + '，只探测到 ' + list.length + ' 个常见字体，可手动输入';
+        if (!/^https:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname || ''))
+          msg = '非 https 页面无法枚举字体；' + msg;
+        toast(msg);
       });
     });
     sw1.addEventListener('click', function (e) { e.preventDefault(); sw1.classList.toggle('on'); liveCss(); });
@@ -4410,13 +4676,7 @@
     adSync();
     accelSync();
     if (D.readyState === 'loading') {
-      fSweep(false, 6, 0);
-      var fTick = setInterval(function () {
-        if (!fWant() || D.readyState !== 'loading') { clearInterval(fTick); fTick = 0; return; }
-        fSweep(false, 4, 0);
-      }, 120);
       once(D, 'DOMContentLoaded', function () {
-        if (fTick) { clearInterval(fTick); fTick = 0; }
         var head = headEl();
         if (head) {
           var list = D.querySelectorAll('style[id^="jxb-"]');
@@ -4431,7 +4691,6 @@
       fSweep(true, 30);
       if (dkOn) dkCollect();
     }
-    watchHead();
     try {
       if (mark) {
         var dmo = new MutationObserver(function () {
