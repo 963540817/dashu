@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         网页个人美化（多功能）
-// @description  大叔个人自用网页美化脚本
+// @description  大叔个人自用网页美化脚本（字体美化 / MacType 已增补 emoji 兜底、表单跟换、深度替换、标点压缩、字号缩放）
 // @author       江小白
-// @version      10
+// @version      11
 // @match        *://*/*
 // @grant        GM_setValue
 // @grant        GM_getValue
@@ -28,7 +28,8 @@
   if (docEl()) { try { docEl().setAttribute('data-jxb-wb', ''); } catch {} }
   if (W.top !== W.self) return;
 
-  var KEY = '功能配置', HOST = location.host || '__local__', EYE_DEF = '#ffe7b3';
+  var KEY = '功能配置', KEY_F = '功能配置-字体', HOST = location.host || '__local__', EYE_DEF = '#ffe7b3';
+  var mtFl = null;
   var idle = W.requestIdleCallback
     ? function (f) { W.requestIdleCallback(f, { timeout: 400 }); }
     : function (f) { setTimeout(f, 16); };
@@ -82,17 +83,36 @@
   var SC_HH = 'html.jb-sbcss::-webkit-scrollbar-thumb:hover,html.jb-sbcss ::-webkit-scrollbar-thumb:hover';
   var SC_HA = 'html.jb-sbcss::-webkit-scrollbar-thumb:active,html.jb-sbcss ::-webkit-scrollbar-thumb:active';
   var SB_GRAD = '-webkit-linear-gradient(45deg,rgba(255,93,143,1) 25%,transparent 25%,transparent 50%,rgba(255,93,143,1) 50%,rgba(255,93,143,1) 75%,transparent 75%,transparent)';
+  var EMOJI_FF = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Segoe UI Symbol","Android Emoji","EmojiSymbols","Twemoji Mozilla"';
+  var FF_SERIF = 'Georgia,"PingFang SC","Microsoft YaHei","Times New Roman",serif';
+  var FORM_FF = 'input:not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=image]),textarea,select,option,optgroup';
   var F_ICLS = '[class*="ico" i],[class*="fa-" i],[class*="glyph" i],[class*="emoji" i],[class*="sym" i],'
     + '[class*="awesome" i],[class*="material" i],[class*="remix" i],[class*="lucide" i],[class*="tabler" i],'
     + '[class*="feather" i],[class*="themify" i],[class*="fontello" i],[class*="entypo" i],'
     + '[class*="wingding" i],[class*="dingbat" i]';
+  var F_SAFE = ',[class*="vjs-" i],.katex,.katex *,.MathJax,.MathJax *,.MathJax_Preview,'
+    + 'mjx-container,mjx-container *,[class*="watermark" i],.textLayer,.textLayer *';
   var F_NOSEL = 'i,em,code,pre,kbd,samp,tt,var,textarea,input,select,option,optgroup,button,'
     + 'img,svg,path,use,canvas,video,audio,iframe,embed,object,br,hr,script,style,noscript,template,tspan,'
-    + '[data-jxb-ic],[contenteditable="true"],[contenteditable=""],' + F_ICLS;
+    + '[data-jxb-ic],[contenteditable="true"],[contenteditable=""],' + F_ICLS + F_SAFE;
   var F_TGT = 'html[data-jxb-wb] body *:not(' + F_NOSEL + ')';
   var F_RST = 'html[data-jxb-wb] body :is(pre,code,kbd,samp,tt,var,textarea,button,select,option,optgroup,[data-jxb-ic]) *';
   var UI_RST_SEL = '#jxb-ov,#jxb-ov *,#jxb-menu,#jxb-menu *,#jxb-toast,#jxb-toast *,#jxb-bar,#jxb-bar *,#jxb-eye-pop,#jxb-eye-pop *,#jxb-eye-mix,#jxb-eye-mix *,#jxb-tm-pop,#jxb-tm-pop *:not(.jb-tm-pv)';
   var UI_FONT_RST = UI_RST_SEL + '{font-family:"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif!important}';
+  var CODE_SEL = ':is(pre,code,kbd,samp,tt),:is(pre,code,kbd,samp,tt) *,:is(.ace_editor *,.monaco-editor *,.cm-editor *,.CodeMirror *,.blob-code,.blob-code *,.react-code-text,.react-code-text *)';
+  var codeSig = '', codeTxt = '';
+  function codeCss(p) {
+    var sig = (cfg && cfg.mtLiga === true ? 1 : 0) + '';
+    if (codeSig !== sig) {
+      var feat = cfg && cfg.mtLiga === true ? '"calt" 1,"liga" 1,"tnum","zero"' : '"liga" 0,"calt" 0,"tnum","zero"';
+      codeTxt = CODE_SEL + '{'
+        + 'font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,"Courier New",monospace!important;'
+        + 'font-feature-settings:' + feat + '!important;font-weight:normal!important;'
+        + 'text-shadow:none!important;-webkit-text-stroke:0px transparent!important}';
+      codeSig = sig;
+    }
+    return p + codeTxt;
+  }
 
   var F = {
     gdt: {
@@ -143,16 +163,12 @@
         + 'html.jb-dk mark{background:rgba(255,215,0,.3)!important;color:#f0e6c8!important}'
     },
     font: {
-      n: '字体美化', t: '正文统一衬线字体并加粗；CSS 级黑名单即时生效（不再等 JS 打标），图标字体/代码块/表单控件/图标载体一律排除，另有 ::before/::after 检测兜底，不会出现方框；与 MacType 互斥',
-      c: 'html[data-jxb-wb] body,' + F_TGT + '{font-family:Georgia,"PingFang SC","Microsoft YaHei",serif!important;font-weight:bold;text-rendering:optimizeSpeed}'
-        + F_RST + '{font-family:inherit!important;font-weight:inherit!important}'
-        + UI_FONT_RST
-        + 'html[data-jxb-wb] :is(pre,pre *,code,code *,kbd,kbd *,samp,samp *,tt,tt *,var,var *,'
-        + 'textarea,input,select,option,optgroup,button,button *){font-weight:normal!important}'
+      n: '字体美化', t: '正文统一衬线字体并加粗；CSS 级黑名单即时生效（不再等 JS 打标），图标字体/代码块/表单控件/图标载体一律排除，另有 ::before/::after 检测兜底，不会出现方框；公式、PDF 文本层、水印、播放器控制条同样排除；emoji 走彩色字体链；代码区锁等宽；可选「表单也换字体」与自定义排除选择器；与 MacType 互斥',
+      get c() { return fontCss(); }
     },
     mactype: {
       n: 'MacType',
-      t: '仿 MacType 字体渲染：可选本机已装字体（真枚举系统字体）、字体重写、平滑抗锯齿，还有描边粗细与阴影大小两条滑块；与字体美化共用图标保护，不会压掉图标字体；与字体美化互斥，默认关闭，点本行展开设置',
+      t: '仿 MacType 字体渲染：可选本机已装字体（真枚举系统字体）、字体重写、平滑抗锯齿，还有描边粗细与阴影大小两条滑块；支持深度替换（站点写死的 Arial/雅黑也一起换）、表单跟换、中文标点压缩、字号缩放、自定义排除选择器与代码等宽字体；描边只加在常规字重上，标题与粗体自动免描边，阴影是对称光晕、选区已做净化；与字体美化共用图标保护，不会压掉图标字体；与字体美化互斥，默认关闭，点本行展开设置',
       get c() { return mtCss(); }
     },
     bar: { n: '加载进度', t: '页面顶部显示彩色加载进度条，加载完自动淡出', c: BAR_CSS },
@@ -256,6 +272,46 @@
     autodark: { n: '自动深色', t: '到点自动进深色、白天恢复；可设起止时间与跟随系统，点本行展开设置' }
   };
 
+  var mtExSig = '', mtExTxt = '';
+  function mtSelOk(s) {
+    try { D.querySelector(s); return true; } catch { return false; }
+  }
+  function mtExSel() {
+    var raw = cfg && typeof cfg.mtEx === 'string' ? cfg.mtEx : '';
+    if (raw === mtExSig) return mtExTxt;
+    mtExSig = raw;
+    var out = '', q, s, lines = raw.split(/\n+/), n = 0;
+    for (q = 0; q < lines.length && n < 40; q++) {
+      s = lines[q].replace(/\{[^}]*\}?/g, '').replace(/[<>;'"\\]/g, ' ').trim();
+      if (!s) continue;
+      if (s.length > 120) s = s.slice(0, 120);
+      if (!mtSelOk(s)) continue;
+      out += ',' + s;
+      n++;
+    }
+    mtExTxt = out.length > 4000 ? '' : out;
+    return mtExTxt;
+  }
+  var fontSig = '', fontTxt = '';
+  function fontCss() {
+    if (!cfg) return '';
+    var ex = mtExSel(), form = cfg.formFx !== false;
+    var sig = ex + '\u0001' + (form ? 1 : 0);
+    if (sig === fontSig) return fontTxt;
+    fontSig = sig;
+    var tgt = 'html[data-jxb-wb] body *:not(' + F_NOSEL + ex + ')';
+    var s = 'html[data-jxb-wb] body,' + tgt + '{font-family:' + FF_SERIF + ',' + EMOJI_FF + '!important;font-weight:bold;text-rendering:optimizeSpeed}'
+      + F_RST + '{font-family:inherit!important;font-weight:inherit!important}'
+      + UI_FONT_RST
+      + 'html[data-jxb-wb] :is(pre,pre *,code,code *,kbd,kbd *,samp,samp *,tt,tt *,var,var *,'
+      + 'textarea,input,select,option,optgroup,button,button *){font-weight:normal!important}';
+    if (form) s += 'html[data-jxb-wb] :is(' + FORM_FF + '),html[data-jxb-wb] ::placeholder,html[data-jxb-wb] ::-webkit-input-placeholder'
+      + '{font-family:' + FF_SERIF + ',' + EMOJI_FF + '!important;font-weight:normal!important}'
+      + UI_FONT_RST;
+    fontTxt = s;
+    return s;
+  }
+
   var GROUPS = [
     { n: '🎨 视觉美化', k: ['gdt', 'sbsmart', 'sbcss', 'sbhide', 'tp', 'wb', 'font', 'mactype', 'round', 'imgph', 'imgfade', 'hover', 'link', 'visited', 'bar'] },
     { n: '📖 阅读体验', k: ['anchor', 'wrap', 'tbl', 'smooth', 'unlock'] },
@@ -267,16 +323,18 @@
   var KEYS = [], GIDX = Object.create(null), i, j, k;
   for (i = 0; i < GROUPS.length; i++) for (j = 0; j < GROUPS[i].k.length; j++) { GIDX[GROUPS[i].k[j]] = i; KEYS.push(GROUPS[i].k[j]); }
   var CSS_KEYS = [], CSS_SET = Object.create(null);
-  for (i = 0; i < KEYS.length; i++) if (F[KEYS[i]].c) { CSS_KEYS.push(KEYS[i]); CSS_SET[KEYS[i]] = 1; }
+  var DYN_CSS = { font: 1, mactype: 1 };
+  for (i = 0; i < KEYS.length; i++) {
+    if (DYN_CSS[KEYS[i]] === 1) { CSS_KEYS.push(KEYS[i]); CSS_SET[KEYS[i]] = 1; continue; }
+    if (F[KEYS[i]].c) { CSS_KEYS.push(KEYS[i]); CSS_SET[KEYS[i]] = 1; }
+  }
   CSS_SET.autodark = 1; CSS_SET.eye = 1; CSS_SET.invdark = 1;
-  if (CSS_SET.mactype !== 1) { CSS_SET.mactype = 1; CSS_KEYS.push('mactype'); }
   var DEF_ON = { gdt: 1, font: 1 };
   var DEF_VER = 1;
   var VIS = ['bg', 'dark', 'invdark', 'eye', 'eyebg', 'autodark'];
   var VISPRI = ['dark', 'invdark', 'autodark', 'eye', 'eyebg', 'bg'];
   var UA = (navigator.userAgent || '').toString();
-  var IS_MOB = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|IEMobile|HarmonyOS|OpenHarmony|MiuiBrowser|Quark/i.test(UA)
-    || (/Macintosh/.test(UA) && (navigator.maxTouchPoints || 0) > 1);
+  var IS_MOB = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|IEMobile|HarmonyOS|OpenHarmony|MiuiBrowser|Quark/i.test(UA) || (/Macintosh/.test(UA) && (navigator.maxTouchPoints || 0) > 1);
   var SB_OK = /AppleWebKit/.test(UA) && !/Firefox|FxiOS|fxios/i.test(UA);
   var PTR_SHELL = /MicroMessenger|MQQBrowser|QQ\/|UCBrowser|Quark|360SE|QihooBrowser|HuaweiBrowser|MiuiBrowser|baiduboxapp|BIDUBrowser|SogouMobileBrowser|HeyTapBrowser/i.test(UA);
   var MOB_KEYS = ['font', 'mactype', 'visited', 'norefresh', 'imgph', 'lazy', 'noanim', 'novibrate'];
@@ -339,7 +397,21 @@
   cfg.mtStroke = mtNum(cfg.mtStroke, 0, 1.5, .2);
   cfg.mtShadow = mtNum(cfg.mtShadow, 0, 2, .35);
   if (typeof cfg.mtShadowColor !== 'string' || !/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(cfg.mtShadowColor)) cfg.mtShadowColor = '#7c7ccd';
-  if (!Array.isArray(cfg.mtFonts)) cfg.mtFonts = [];
+  var mfMig = 0;
+  if (Array.isArray(cfg.mtFonts)) {
+    if (cfg.mtFonts.length) { try { GM_setValue(KEY_F, JSON.stringify(cfg.mtFonts.slice(0, 3000))); mfMig = 1; } catch {} }
+    delete cfg.mtFonts;
+  }
+  if (cfg.mtDeep !== false) cfg.mtDeep = true;
+  if (typeof cfg.formFx !== 'boolean') cfg.formFx = true;
+  cfg.mtMono = '';
+  if (typeof cfg.mtLiga !== 'boolean') cfg.mtLiga = false;
+  if (typeof cfg.mtPalt !== 'boolean') cfg.mtPalt = false;
+  if (typeof cfg.mtEx !== 'string') cfg.mtEx = '';
+  cfg.mtZoom = mtNum(cfg.mtZoom, .8, 1.4, 1);
+  if (typeof cfg.mtZoomOn !== 'boolean') cfg.mtZoomOn = true;
+  if (typeof cfg.mtStrokeOn !== 'boolean') cfg.mtStrokeOn = true;
+  if (typeof cfg.mtShadowOn !== 'boolean') cfg.mtShadowOn = true;
   if (typeof cfg.autoDarkFollowSystem !== 'boolean') cfg.autoDarkFollowSystem = true;
   cfg.autoDarkStart = normHM(cfg.autoDarkStart, '19:00');
   cfg.autoDarkEnd = normHM(cfg.autoDarkEnd, '07:00');
@@ -348,7 +420,7 @@
     for (i = 0; i < KEYS.length; i++) cfg.global[KEYS[i]] = !!DEF_ON[KEYS[i]];
     cfg.defVer = DEF_VER;
     try { GM_setValue(KEY, JSON.stringify(cfg)); } catch {}
-  }
+  } else if (mfMig) { try { GM_setValue(KEY, JSON.stringify(cfg)); } catch {} }
 
   function normHM(s, d) {
     var m = /^(\d{1,2}):(\d{2})$/.exec(s || '');
@@ -488,10 +560,20 @@
   var lastFix = 0, fixT = 0, headMO = null, watchedHead = null, whWait = false;
 
   function keepLast() {
-    var e = cssEl;
-    if (!e) return;
     var d = docEl();
     if (d && !d.hasAttribute('data-jxb-wb')) { try { d.setAttribute('data-jxb-wb', ''); } catch {} }
+    if (docSheet) {
+      if (docSheetOn && cssTxt) {
+        var ad = null;
+        try { ad = D.adoptedStyleSheets; } catch {}
+        if (ad && Array.prototype.indexOf.call(ad, docSheet) === -1) {
+          try { D.adoptedStyleSheets = Array.prototype.slice.call(ad).concat([docSheet]); } catch {}
+        }
+      }
+      return;
+    }
+    var e = cssEl;
+    if (!e) return;
     var h = headEl();
     if (!h) return;
     if (h !== watchedHead) watchHead();
@@ -509,7 +591,10 @@
     var hit = 0, rc = 0;
     for (var q = 0; q < recs.length; q++) {
       var r = recs[q], tg = r.target, a = r.addedNodes, b = r.removedNodes, x, nd;
-      if (tg === cssEl) continue;
+      if (tg === cssEl) {
+        if (r.type === 'characterData' && cssEl && cssEl.textContent !== cssTxt) { try { cssEl.textContent = cssTxt; } catch {} }
+        continue;
+      }
       if (r.type === 'characterData') { if (tg && tg.nodeName === 'STYLE' && !fRcT && fWant() && /content\s*:/i.test(tg.textContent || '')) rc = 1; continue; }
       if (tg && tg.nodeName === 'STYLE') {
         if (!fRcT && /content\s*:/i.test(tg.textContent || '')) rc = 1;
@@ -556,6 +641,10 @@
     if (typeof CSSStyleSheet === 'function' && CSSStyleSheet.prototype.replaceSync
       && typeof ShadowRoot === 'function' && 'adoptedStyleSheets' in ShadowRoot.prototype) shSheet = new CSSStyleSheet();
   } catch { shSheet = null; }
+  var docSheet = null, docSheetOn = 0;
+  try {
+    if (typeof CSSStyleSheet === 'function' && CSSStyleSheet.prototype.replaceSync && 'adoptedStyleSheets' in D) docSheet = new CSSStyleSheet();
+  } catch { docSheet = null; }
 
   function shFind(r) {
     for (var q = shList.length; q--;) if (shList[q].r === r) return shList[q];
@@ -709,6 +798,22 @@
     try { s = getComputedStyle(e, '::after'); if (fContentIcon(s.content, s.fontFamily)) return true; } catch {}
     return false;
   }
+  function fIsBold(e) {
+    var st = e.style, v, n;
+    if (st && (v = st.fontWeight)) {
+      if (v === 'bold' || v === 'bolder') return 1;
+      n = parseInt(v, 10);
+      if (n >= 600) return 1;
+    }
+    try {
+      var cs = getComputedStyle(e), fw = cs.fontWeight;
+      if (fw === 'bold' || fw === 'bolder') return 1;
+      if (parseInt(fw, 10) >= 600) return 1;
+      var m = /"wght"\s+(\d+)/.exec(cs.fontVariationSettings || '');
+      if (m && +m[1] >= 600) return 1;
+    } catch {}
+    return 0;
+  }
   function fMark(e, redo, inShadow) {
     if (!e || e.nodeType !== 1) return 0;
     if (e.__jbCk === 1 && !redo) return 0;
@@ -727,16 +832,24 @@
     var sig = sh ? e.tagName + '\u0001' + (cl || '') + '\u0001' + (e.childElementCount ? 1 : 0) : e.tagName + '\u0001' + (cl || '');
     var hit = fCache[sig];
     if (isTx) {
-      if (!redo || hit === 2) return 0;
+      if (!redo || hit >= 2) return 0;
       if (hit === 1) { fSet(e, 'data-jxb-tx', 0); fSet(e, 'data-jxb-ic', 1); return 0; }
       if (fGcsE >= F_GCS_E) return 0;
       fGcsE++;
       if (fIconCarrier(e)) { if (fCacheN < 6000) { fCache[sig] = 1; fCacheN++; } fSet(e, 'data-jxb-tx', 0); fSet(e, 'data-jxb-ic', 1); }
-      else if (fCacheN < 6000) { fCache[sig] = 2; fCacheN++; }
+      else if (fCacheN < 6000) {
+        var bd0 = on('mactype') && fIsBold(e) ? 3 : 2;
+        fCache[sig] = bd0; fCacheN++;
+        if (bd0 === 3) fSet(e, 'data-jxb-b', 1);
+      }
       return 0;
     }
     if (hit === 1) { fSet(e, 'data-jxb-ic', 1); return 0; }
-    if (hit === 2) { if (sh) fSet(e, 'data-jxb-tx', 1); return 1; }
+    if (hit === 2 || hit === 3) {
+      fSet(e, 'data-jxb-b', hit === 3 ? 1 : 0);
+      if (sh) fSet(e, 'data-jxb-tx', 1);
+      return 1;
+    }
     if (fGcsE >= F_GCS_E) { e.__jbCk = 0; if (fDefer.length < 6000) fDefer.push(e); if (!fFlushT) fFlushT = setTimeout(fFlush, 200); return 0; }
     fGcsE++;
     var icon = sh ? fIconCarrier(e) : fPseudoIcon(e);
@@ -746,14 +859,16 @@
       fSet(e, 'data-jxb-ic', 1);
       return 0;
     }
-    if (fCacheN < 6000) { fCache[sig] = 2; fCacheN++; }
+    var bd = on('mactype') && fIsBold(e) ? 3 : 2;
+    if (fCacheN < 6000) { fCache[sig] = bd; fCacheN++; }
+    if (bd === 3) fSet(e, 'data-jxb-b', 1);
     if (sh) fSet(e, 'data-jxb-tx', 1);
     return 1;
   }
 
   function fMarkNear(n, bud) {
     if (!n || n.nodeType !== 1 || bud <= 0) return 0;
-    if (n.closest && n.closest(UI_SKIP_SEL)) return 0;
+    if (uiOpen && n.closest && n.closest(UI_SKIP_SEL)) return 0;
     var idx = 1, e, w;
     fMark(n);
     if (!n.firstElementChild) return idx;
@@ -769,7 +884,7 @@
 
   function fQueue(n, redo) {
     if (!n || n.nodeType !== 1) return;
-    if (n.closest && n.closest(UI_SKIP_SEL)) return;
+    if (uiOpen && n.closest && n.closest(UI_SKIP_SEL)) return;
     if (redo) n.__jbRe = 1;
     if (fPend.length >= 1500) { fDrop++; return; }
     fPend.push(n);
@@ -778,6 +893,7 @@
   function fFlush() {
     fFlushT = 0;
     if (!fWant()) { fPend.length = 0; fDefer.length = 0; return; }
+    if (D.visibilityState === 'hidden') return;
     fGcsE = 0;
     if (!fPend.length && fDefer.length) {
       var mv = fDefer.splice(0, 2000);
@@ -844,6 +960,7 @@
     }
     idle(function step() {
       if (!fWant() || !fRun) { fRun = 0; return; }
+      if (D.visibilityState === 'hidden') { fRun = 0; return; }
       var s0 = performance.now();
       fGcsE = 0;
       while (idx < lim) {
@@ -858,8 +975,10 @@
       if (fAgain) { fAgain = false; fSweepAt = 0; fSweep(fAgainF === 1, 20, 0); fAgainF = 0; }
     });
   }
+  var fRcN = 0;
   function fRecheck() {
     if (!fWant() || fRcT) return;
+    if (fRcN >= 4) return;
     fRcT = setTimeout(fRcRun, 1200);
   }
   function fRcRun() {
@@ -867,7 +986,7 @@
     if (!fWant()) return;
     if (shList.length) fShRescan();
     fCache = Object.create(null); fCacheN = 0;
-    if (Date.now() - fSweepAt > 2000) fSweep(true, 400, 0, F_RC_CAP);
+    if (Date.now() - fSweepAt > 2000) { fRcN++; fSweep(true, 24, 0, F_RC_CAP); }
   }
 
   var fShN = 0, fShQ = [], fShT = 0;
@@ -992,6 +1111,7 @@
   function buildCss() {
     var s = '';
     for (var q = 0; q < CSS_KEYS.length; q++) { var kk = CSS_KEYS[q]; if (cOn[kk] === true) s += F[kk].c; }
+    if (fWant()) s += codeCss('html[data-jxb-wb] ');
     if (cOn.autodark === true && cOn.dark !== true) s += F.dark.c;
     if (cOn.eye === true) s += eyeCss();
     if (cOn.invdark === true) s += BASE_CSS;
@@ -1003,23 +1123,45 @@
     var q, sh2 = '';
     if (on('font')) sh2 += F_SH_CSS;
     if (on('mactype')) sh2 += mtShCss();
+    if (fWant()) sh2 += codeCss('');
     var t = buildCss(), ts = t + sh2, r2;
     if (shList.length) shDrop();
     if (t) {
-      if (!cssEl) {
-        r2 = cssRoot();
-        if (r2) {
-          cssEl = el('style', null, null, 'jxb-css');
-          try { r2.appendChild(cssEl); } catch { cssEl = null; }
+      if (!docSheet) {
+        if (!cssEl) {
+          r2 = cssRoot();
+          if (r2) {
+            cssEl = el('style', null, null, 'jxb-css');
+            try { r2.appendChild(cssEl); } catch { cssEl = null; }
+          }
+        } else if (!cssEl.isConnected) {
+          r2 = cssRoot();
+          if (r2) { try { r2.appendChild(cssEl); } catch {} }
         }
-      } else if (!cssEl.isConnected) {
-        r2 = cssRoot();
-        if (r2) { try { r2.appendChild(cssEl); } catch {} }
+        if (cssEl && cssTxt !== t) { try { cssEl.textContent = t; } catch {} }
+      } else {
+        if (cssTxt !== t) {
+          try { docSheet.replaceSync(t); } catch {
+            try { docSheet.replaceSync(''); } catch {}
+            try { D.adoptedStyleSheets = Array.prototype.filter.call(D.adoptedStyleSheets || [], function (x) { return x !== docSheet; }); } catch {}
+            docSheetOn = 0; docSheet = null;
+          }
+        }
+        if (docSheet && !docSheetOn) {
+          try {
+            var cur = D.adoptedStyleSheets;
+            cur = cur ? Array.prototype.slice.call(cur) : [];
+            if (cur.indexOf(docSheet) === -1) D.adoptedStyleSheets = cur.concat([docSheet]);
+            docSheetOn = 1;
+          } catch { docSheet = null; }
+        }
+        if (!docSheet) { cssTxt = ''; return applyCss(); }
       }
-      if (cssEl && cssTxt !== t) { try { cssEl.textContent = t; } catch {} }
     } else if (cssEl) {
       try { cssEl.remove(); } catch {}
       cssEl = null;
+    } else if (docSheet && cssTxt) {
+      try { docSheet.replaceSync(''); } catch {}
     }
     cssTxt = t;
     if (ts !== shCss) {
@@ -1601,9 +1743,16 @@
   var EB_SKIP = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-eye-mix,#jxb-bar,#jxb-toast,#jxb-tm-pop,#jxb-mt-pv';
   var EB_LUM = 236, EB_K = .6;
   var ebOn = false, ebMap = null, ebPend = [], ebT = 0;
+  var ebTintC = Object.create(null), ebTintKey = '';
   function ebTint(c) {
-    var e = hexRGB(cfg.eyeBgColor);
-    return 'rgb(' + Math.round(c[0] + (e[0] - c[0]) * EB_K) + ',' + Math.round(c[1] + (e[1] - c[1]) * EB_K) + ',' + Math.round(c[2] + (e[2] - c[2]) * EB_K) + ')';
+    var key = cfg.eyeBgColor;
+    if (key !== ebTintKey) { ebTintKey = key; ebTintC = Object.create(null); }
+    var k = c[0] + ',' + c[1] + ',' + c[2], v = ebTintC[k];
+    if (v) return v;
+    var e = hexRGB(key);
+    v = 'rgb(' + Math.round(c[0] + (e[0] - c[0]) * EB_K) + ',' + Math.round(c[1] + (e[1] - c[1]) * EB_K) + ',' + Math.round(c[2] + (e[2] - c[2]) * EB_K) + ')';
+    ebTintC[k] = v;
+    return v;
   }
   function ebPaint(n, c) {
     if (!n || !n.style) return;
@@ -1808,7 +1957,7 @@
     var loading = D.readyState === 'loading';
     var doBg = on('bg') && bgOn, doLz = on('lazy') && !!lazySet, doDk = dkOn, doF = fWant() && !loading;
     var doNs = nsOn, doFd = fadeOn, doEb = ebOn, fFresh = fWant();
-    var fBud = 240;
+    var fBud = fFresh ? (loading ? 96 : 120) : 0;
     if (!doBg && !doLz && !doDk && !doF && !doNs && !doFd && !doEb && !fFresh) return;
     for (var a = 0; a < list.length; a++) {
       var added = list[a].addedNodes;
@@ -1868,7 +2017,7 @@
     } else {
       moSync();
       adWake();
-      if (fWant()) fSweep(false, 8, 0);
+      if (fWant()) { if (fPend.length || fDefer.length) fFlush(); fSweep(false, 8, 0); }
       if (dkOn) { dkKick(); dkSweep(); }
     }
   }, { passive: true });
@@ -2696,7 +2845,7 @@
     try {
       if (CSS_SET[kk] === 1) applyCss();
       if (kk === 'font' || kk === 'mactype') {
-        if (fWant()) { fSweep(true, 24); fShRescan(); } else fShOff();
+        if (fWant()) { fRcN = 0; fSweep(true, 24); fShRescan(); } else fShOff();
         moSync();
       }
       if (kk === 'mactype') mtVars();
@@ -2856,9 +3005,20 @@
     + '.jb-acc{display:none;grid-column:1/-1;margin:2px 0 7px 8px;padding:11px 13px;border-radius:12px;'
     + 'background:var(--jbm-card2);border:1px solid var(--jbm-bd)}'
     + '.jb-acc.open{display:block;animation:jxbSlide .14s ease}'
-    + '.jb-arow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;font-size:12px;color:var(--jbm-tx)}'
-    + '.jb-arow.col{flex-direction:column;align-items:stretch}'
-    + '.jb-arow label{flex:1;cursor:pointer}'
+    + '.jb-arow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:6px;margin:6px 0;font-size:12px;line-height:1.45;color:var(--jbm-tx)}'
+    + '.jb-arow.col{grid-template-columns:minmax(0,1fr)}'
+    + '.jb-arow label{min-width:0;cursor:pointer;overflow-wrap:break-word}'
+    + '.jb-sec{display:flex;align-items:center;gap:6px;margin:13px 0 3px;padding-top:10px;border-top:1px solid var(--jbm-bd);font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--jbm-nmh);line-height:1}'
+    + '.jb-sec:first-child{margin-top:0;padding-top:0;border-top:0}'
+    + '.jb-sec::before{content:"";flex:0 0 auto;width:3px;height:10px;border-radius:2px;background:linear-gradient(180deg,var(--jbm-a1),var(--jbm-a2))}'
+    + '.jb-grp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(430px,100%),1fr));column-gap:22px;row-gap:0;'
+    + 'background:var(--jbm-card);border:1px solid var(--jbm-bd);border-radius:12px;padding:1px 12px 3px;margin:9px 0 0}'
+    + '.jb-grp>.jb-sec{grid-column:1/-1;margin:9px 0 3px;padding:0;border:0}'
+    + '.jb-grp>.jb-arow{margin:6px 0}'
+    + '.jb-grp>.jb-arow.col{grid-column:1/-1}'
+    + '#jxb-panel-accel.open{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(430px,100%),1fr));column-gap:22px}'
+    + '#jxb-panel-accel>.jb-arow{margin:6px 0}'
+    + '#jxb-panel-accel>.jb-arow.col,#jxb-panel-accel>.jb-btns,#jxb-panel-accel>.jb-note{grid-column:1/-1}'
     + '.jb-arow input[type=checkbox]{width:15px;height:15px;accent-color:var(--jbm-a2);cursor:pointer}'
     + '.jb-arow input[type=number]{width:72px}'
     + '.jb-arow input[type=time]{width:112px}'
@@ -2878,7 +3038,8 @@
     + '.jb-tsep{font-size:12px;color:var(--jbm-tx2);flex:0 0 auto}'
     + '.jb-arow input[type=number],.jb-arow input[type=time],.jb-arow textarea{border-radius:8px;border:1px solid var(--jbm-bd);background:var(--jbm-card);color:var(--jbm-tx);outline:0;padding:4px 7px;font-family:inherit;font-size:12px;transition:box-shadow .12s}'
     + '.jb-arow input:focus,.jb-arow textarea:focus{border-color:var(--jbm-a1);box-shadow:0 0 0 3px var(--jbm-focus)}'
-    + '.jb-arow textarea{width:100%;height:104px;margin-top:5px;line-height:1.5;resize:vertical;box-sizing:border-box}'
+    + '.jb-arow textarea{width:100%;height:104px;margin:0;line-height:1.5;resize:vertical;box-sizing:border-box}'
+    + '.jb-arow textarea.jb-ta-s{height:62px}'
     + '.jb-mcol{display:flex;flex-direction:column;gap:6px;width:100%;min-width:0}'
     + '.jb-mrow2{display:flex;align-items:center;gap:6px;width:100%;min-width:0}'
     + '.jb-arow select,.jb-arow input[type=text]{min-width:0;padding:5px 7px;border-radius:8px;border:1px solid var(--jbm-bd);'
@@ -2890,15 +3051,18 @@
     + 'color:var(--jbm-nmh);font-size:11.5px;cursor:pointer;white-space:nowrap}'
     + '.jb-mbtn:hover{border-color:var(--jbm-a1);background:var(--jbm-hov)}'
     + '.jb-mbtn:disabled{opacity:.55;cursor:progress}'
-    + '.jb-mgrp{display:flex!important;align-items:center;gap:8px;flex:0 0 auto;width:min(230px,56%)}'
+    + '.jb-mgrp{display:flex!important;align-items:center;gap:9px;flex:0 0 auto;width:286px;max-width:100%}'
+    + '.jb-mgrp .jb-tg{margin-left:1px}'
+    + '.jb-mgrp.off input[type=range]{opacity:.3;pointer-events:none}'
+    + '.jb-mgrp.off .jb-mval{opacity:.5}'
     + '.jb-mgrp input[type=range]{-webkit-appearance:none;appearance:none;flex:1 1 auto;min-width:0;width:100%;height:5px;margin:0;'
     + 'border-radius:99px;background:linear-gradient(90deg,var(--jbm-soft),var(--jbm-a1) 60%,var(--jbm-a2));outline:0}'
     + '.jb-mgrp input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border:0;border-radius:50%;'
     + 'background:var(--jbm-knob);box-shadow:0 1px 5px var(--jbm-sh),0 0 0 2px var(--jbm-focus);cursor:pointer}'
     + '.jb-mgrp input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:var(--jbm-knob);cursor:pointer}'
-    + '.jb-mval{flex:0 0 auto;min-width:38px;text-align:right;font:700 11.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--jbm-nmh)}'
+    + '.jb-mval{flex:0 0 auto;min-width:44px;text-align:right;font:700 11.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--jbm-nmh);font-variant-numeric:tabular-nums}'
     + '.jb-arow input[type=color]{flex:0 0 auto;width:52px;height:28px;padding:2px;border:1px solid var(--jbm-bd);border-radius:8px;background:var(--jbm-card);cursor:pointer}'
-    + '#jxb-ov #jxb-mt-pv{margin-top:9px;padding:9px 10px;border-radius:9px;background:var(--jbm-card);border:1px dashed var(--jbm-bd);'
+    + '#jxb-ov #jxb-mt-pv{margin-top:9px;padding:9px 10px;border-radius:9px;text-align:center;background:var(--jbm-card);border:1px dashed var(--jbm-bd);'
     + 'color:var(--jbm-tx);font-size:14px;line-height:1.6;word-break:break-word;'
     + '-webkit-text-stroke:var(--jbm-mt-sw,0px) currentColor!important;text-shadow:var(--jbm-mt-sd,none)!important;'
     + 'font-family:var(--jbm-mt-pvp,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif)!important}'
@@ -2909,6 +3073,9 @@
     + '.jb-save:active{transform:translateY(0) scale(.99)}'
     + '.jb-reset{border:0;border-radius:10px;background:var(--jbm-soft);color:var(--jbm-nmh);font-size:12.5px;font-weight:600!important;cursor:pointer;transition:filter .12s}'
     + '.jb-reset:hover{background:var(--jbm-soft);filter:brightness(.96)}'
+    + '#jxb-panel-mactype .jb-btns{margin-top:12px}'
+    + '#jxb-panel-mactype .jb-reset{flex:1 1 0;padding:8px 0;font-size:12.5px}'
+    + '#jxb-panel-mactype>.jb-sec{margin-top:14px}'
     + '.jb-note{font-size:10.5px;line-height:1.5;color:var(--jbm-tx2);text-align:center;margin-top:6px}'
     + '#jxb-eye-pop{position:fixed;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;margin:0!important;z-index:2147483647;width:300px!important;max-width:92vw;box-sizing:border-box;padding:16px;border-radius:16px;display:flex!important;flex-direction:column;gap:11px;'
     + 'background:linear-gradient(180deg,var(--jbm-g1) 0%,var(--jbm-g2) 100%)!important;border:1px solid var(--jbm-bd)!important;box-shadow:0 24px 54px -20px var(--jbm-sh);color:var(--jbm-tx)}'
@@ -3026,6 +3193,13 @@
     d.append(l, ctrl);
     return d;
   }
+  function mkSec(t) { return el('div', 'jb-sec', t); }
+  function mkGrp(t, rows) {
+    var d = el('div', 'jb-grp');
+    d.appendChild(mkSec(t));
+    for (var q = 0; q < rows.length; q++) d.appendChild(rows[q]);
+    return d;
+  }
 
   var MT_KEEP = '（保留网页原字体）';
   var MT_PAIRS = [
@@ -3109,61 +3283,152 @@
     try { a.sort(function (x, y) { return x.localeCompare(y, 'zh-Hans-CN'); }); } catch {}
     return a;
   }
+  var mtFamSig = '\u0001', mtFamTxt = '';
   function mtFam() {
     if (!cfg) return '';
     var f = mtSanName(cfg.mtFont);
-    if (!f) return '';
-    return '"' + f + '",system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif';
+    if (f === mtFamSig) return mtFamTxt;
+    mtFamSig = f;
+    mtFamTxt = f ? '"' + f + '",system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif,' + EMOJI_FF : '';
+    return mtFamTxt;
+  }
+  var MT_DEF = (function () {
+    var ua = (navigator.userAgent || '').toString();
+    if (/Firefox|FxiOS/i.test(ua)) return { stroke: .03, shadow: .55 };
+    if (/Macintosh|Mac OS X/i.test(ua) && /AppleWebKit/i.test(ua) && !/Chrome|Chromium|Edg\//i.test(ua)) return { stroke: .05, shadow: .45 };
+    return { stroke: .015, shadow: .75 };
+  })();
+  function mtShadowColor() {
+    var c = cfg && cfg.mtShadowColor;
+    if (!c || !/^#[0-9a-fA-F]{6}$/.test(c) || c.toLowerCase() === '#7c7ccd') return '#7c7ccd99';
+    return c;
   }
   function mtShadowVal() {
-    if (!cfg) return 'none';
-    var s = mtNum(cfg.mtShadow, 0, 2, .35);
+    if (!cfg || cfg.mtShadowOn === false) return 'none';
+    var s = mtNum(cfg.mtShadow, 0, 2, MT_DEF.shadow);
     if (s <= 0) return 'none';
-    return '0 ' + (s * .5).toFixed(2) + 'px ' + (s * 1.8).toFixed(2) + 'px ' + (cfg.mtShadowColor || '#7c7ccd');
+    return '0 0 ' + s.toFixed(2) + 'px ' + mtShadowColor();
   }
-  var MT_ALL = 'html[data-jxb-wb] body,html[data-jxb-wb] body *:not(' + F_NOSEL + ')';
+  function mtStrokeVal() {
+    if (!cfg || cfg.mtStrokeOn === false) return '0px';
+    return mtNum(cfg.mtStroke, 0, 1.5, MT_DEF.stroke).toFixed(2) + 'px';
+  }
+  var MT_DEEP = ['Arial', 'Arial Black', 'Helvetica', 'Helvetica Neue', 'Verdana', 'Tahoma', 'Trebuchet MS',
+    'Georgia', 'Times New Roman', 'Times', 'Cambria', 'Calibri', 'Segoe UI', 'Roboto', 'Open Sans', 'Inter', 'Lato',
+    'Noto Sans', 'Noto Serif', 'Source Han Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei', 'Microsoft YaHei UI',
+    'Microsoft JhengHei', 'PingFang SC', 'PingFang TC', 'Hiragino Sans GB', 'SimSun', '宋体', 'SimHei', '黑体',
+    'KaiTi', '楷体', 'FangSong', '仿宋', 'DengXian', '等线'];
+  var mtHasC = Object.create(null);
+  function mtHasFont(nm) {
+    var k = String(nm || '').toLowerCase();
+    if (k in mtHasC) return mtHasC[k];
+    var ok = false, ctx = mtCtxGet();
+    if (ctx && k) {
+      var t = 'mmmmmmmmmmlliWQ中', bases = ['monospace', 'serif', 'sans-serif'], ref = [], q, w;
+      try {
+        for (q = 0; q < bases.length; q++) { ctx.font = '64px ' + bases[q]; ref[q] = ctx.measureText(t).width; }
+        var nn = String(nm).replace(/["\\\r\n\t]/g, '');
+        for (q = 0; q < bases.length; q++) {
+          ctx.font = '64px "' + nn + '",' + bases[q];
+          w = ctx.measureText(t).width;
+          if (Math.abs(w - ref[q]) > .01) { ok = true; break; }
+        }
+      } catch (e) { ok = false; }
+    }
+    mtHasC[k] = ok;
+    return ok;
+  }
+  function mtDeepCss() {
+    if (!cfg || cfg.mtDeep !== true || cfg.mtRewrite === false) return '';
+    var f = mtSanName(cfg.mtFont);
+    if (!f || !mtHasFont(f)) return '';
+    var out = '', q, nm, k = f.toLowerCase();
+    for (q = 0; q < MT_DEEP.length; q++) {
+      nm = MT_DEEP[q];
+      if (nm.toLowerCase() === k || ICON_FF.test(nm)) continue;
+      out += '@font-face{font-family:"' + nm + '";src:local("' + f + '")}';
+    }
+    return out;
+  }
+  var MT_ZOOM_SKIP = ':not(#jxb-ov):not(#jxb-menu):not(#jxb-bar):not(#jxb-toast):not(#jxb-tm-pop):not(#jxb-eye-pop)';
+  function mtZoomCss() {
+    if (!cfg || cfg.mtZoomOn === false) return '';
+    var z = mtNum(cfg.mtZoom, .8, 1.4, 1);
+    if (z === 1) return '';
+    return '@supports(zoom:100%){html[data-jxb-wb] body > *' + MT_ZOOM_SKIP + '{zoom:' + z.toFixed(2) + '!important}}';
+  }
+  function mtAllSel() { return 'html[data-jxb-wb] body,html[data-jxb-wb] body *:not(' + F_NOSEL + mtExSel() + ')'; }
   var MT_GUARD = 'html[data-jxb-wb][data-jxb-wb] body :is(pre,pre *,code,code *,kbd,kbd *,samp,samp *,tt,tt *,var,var *,'
     + 'textarea,input,select,option,optgroup,button,button *,img,svg,svg *,canvas,video,audio,iframe,'
     + '[data-jxb-ic],[data-jxb-ic] *,[class*="ico"],[class*="ico"] *,[class*="fa-"],[class*="fa-"] *,'
     + '[class*="glyph"],[class*="glyph"] *,[class*="emoji"],[class*="emoji"] *,[class*="sym"],[class*="sym"] *)';
-  var MT_TX = F_TGT;
+  var MT_BOLD_TAGS = 'b,strong,h1,h2,h3,h4,h5,h6,th,dt';
+  var MT_BOLD_SEL = 'html[data-jxb-wb][data-jxb-wb] body :is(' + MT_BOLD_TAGS + '),'
+    + 'html[data-jxb-wb][data-jxb-wb] body :is(' + MT_BOLD_TAGS + ') *,'
+    + 'html[data-jxb-wb][data-jxb-wb] body [data-jxb-b]';
   function mtBase(sfx) {
     var d = '-webkit-text-stroke:var(--jbm-mt-sw,0px) currentColor' + sfx + ';'
       + 'text-shadow:var(--jbm-mt-sd,none)' + sfx + ';';
     if (cfg.mtSmooth !== false) d += '-webkit-font-smoothing:antialiased' + sfx + ';-moz-osx-font-smoothing:grayscale' + sfx + ';'
-      + 'font-smooth:always' + sfx + ';text-rendering:optimizeLegibility' + sfx + ';';
+      + 'font-smooth:always' + sfx + ';text-rendering:optimizeLegibility' + sfx + ';'
+      + 'font-kerning:auto' + sfx + ';font-optical-sizing:auto' + sfx + ';';
+    if (cfg.mtPalt === true) d += 'font-feature-settings:"palt" 1,"kern" 1' + sfx + ';';
     return d;
   }
   function mtFf(sfx) {
     return (cfg.mtRewrite !== false && mtFam()) ? 'font-family:var(--jbm-mt-ff)' + sfx + ';' : '';
   }
   function mtCore(sfx) { return mtBase(sfx) + mtFf(sfx); }
+  var mtSig = '', mtTxt = '', mtShSig = '', mtShTxt = '';
+  function mtSigNow() {
+    return (cfg.mtRewrite !== false ? 1 : 0) + '|' + mtSanName(cfg.mtFont) + '|' + (cfg.mtSmooth !== false ? 1 : 0)
+      + '|' + (cfg.mtPalt === true ? 1 : 0) + '|' + (cfg.mtDeep === true ? 1 : 0) + '|' + (cfg.formFx !== false ? 1 : 0)
+      + '|' + mtNum(cfg.mtZoom, .8, 1.4, 1).toFixed(2) + '|' + (cfg.mtZoomOn === false ? 0 : 1) + '|' + mtExSel();
+  }
   function mtCss() {
     if (!cfg) return '';
+    var sig = mtSigNow();
+    if (sig === mtSig) return mtTxt;
+    mtSig = sig;
     var ff = mtFf('!important');
-    return MT_ALL + '{' + mtBase('!important') + '}'
-      + (ff ? MT_TX + '{' + ff + '}' + UI_FONT_RST : '')
+    var s = mtZoomCss() + mtDeepCss() + mtAllSel() + '{' + mtBase('!important') + ff + '}'
+      + (ff ? UI_FONT_RST : '')
       + MT_GUARD + '{-webkit-text-stroke:0!important;text-shadow:none!important;text-rendering:auto!important}'
+      + MT_BOLD_SEL + '{-webkit-text-stroke:0px currentColor!important;font-synthesis:weight style!important}'
+      + 'html[data-jxb-wb] ::selection{text-shadow:none!important;-webkit-text-stroke:0px transparent!important}'
       + '#jxb-ov,#jxb-ov *,#jxb-toast,#jxb-tm-pop,#jxb-tm-pop *,#jxb-eye-pop,#jxb-eye-pop *,#jxb-eye-mix,#jxb-eye-mix *,'
       + '#jxb-bar,#jxb-bar *{'
       + '-webkit-text-stroke:0!important;text-shadow:none!important}';
+    if (ff && cfg.formFx !== false) {
+      s += 'html[data-jxb-wb] :is(' + FORM_FF + '),html[data-jxb-wb] ::placeholder,html[data-jxb-wb] ::-webkit-input-placeholder'
+        + '{' + ff + 'font-weight:normal!important;-webkit-text-stroke:0!important;text-shadow:none!important}'
+        + UI_FONT_RST;
+    }
+    mtTxt = s;
+    return s;
   }
   function mtShCss() {
     if (!cfg) return '';
-    return '[data-jxb-tx]{' + mtCore('') + '}'
-      + '[data-jxb-ic],[data-jxb-ic] *{-webkit-text-stroke:0;text-shadow:none}';
+    var sig = mtSigNow();
+    if (sig === mtShSig) return mtShTxt;
+    mtShSig = sig;
+    mtShTxt = '[data-jxb-tx]{' + mtCore('') + '}'
+      + '[data-jxb-ic],[data-jxb-ic] *{-webkit-text-stroke:0;text-shadow:none}'
+      + ':is(' + MT_BOLD_TAGS + '),:is(' + MT_BOLD_TAGS + ') *,[data-jxb-b]{-webkit-text-stroke:0px currentColor!important;font-synthesis:weight style!important}'
+      + '::selection{text-shadow:none;-webkit-text-stroke:0px transparent}';
+    return mtShTxt;
   }
   var mtVarSig = '', mtVarEl = null, mtAutoTried = 0;
   function mtVars() {
     var r = docEl();
     if (!r || !cfg) return;
     var fam = (cfg.mtRewrite !== false && mtFam()) ? mtFam() : '';
-    var sig = mtNum(cfg.mtStroke, 0, 1.5, .2).toFixed(2) + '|' + mtShadowVal() + '|' + fam;
+    var sig = mtStrokeVal() + '|' + mtShadowVal() + '|' + fam;
     if (sig === mtVarSig && r === mtVarEl) return;
     mtVarSig = sig;
     mtVarEl = r;
     try {
-      r.style.setProperty('--jbm-mt-sw', mtNum(cfg.mtStroke, 0, 1.5, .2).toFixed(2) + 'px');
+      r.style.setProperty('--jbm-mt-sw', mtStrokeVal());
       r.style.setProperty('--jbm-mt-sd', mtShadowVal());
       r.style.setProperty('--jbm-mt-ff', fam || 'inherit');
       r.style.setProperty('--jbm-mt-pvp', fam || '"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif');
@@ -3479,9 +3744,20 @@
     });
   }
   function mtFonts() {
-    var a = Array.isArray(cfg.mtFonts) ? cfg.mtFonts : [];
+    if (mtFl) return mtFl;
+    var a = null;
+    try { var v = GM_getValue(KEY_F, ''); if (v) a = typeof v === 'string' ? JSON.parse(v) : v; } catch {}
+    if (!Array.isArray(a)) a = [];
     var out = [];
     for (var q = 0; q < a.length && out.length < 3000; q++) if (typeof a[q] === 'string' && a[q]) out.push(a[q]);
+    mtFl = out;
+    return out;
+  }
+  function mtFontSave(list) {
+    var out = [], q;
+    for (q = 0; q < list.length && out.length < 3000; q++) if (typeof list[q] === 'string' && list[q]) out.push(list[q]);
+    mtFl = out;
+    try { GM_setValue(KEY_F, JSON.stringify(out)); } catch {}
     return out;
   }
   function mtFillSel(sel, list) {
@@ -3513,6 +3789,19 @@
     return { box: box, rg: rg, paint: paint, val: function () { var v = parseFloat(rg.value); return isFinite(v) ? v : min; } };
   }
 
+  function mkMtTg(id, on, title) {
+    var b = el('button', 'jb-tg' + (on ? ' on' : ''));
+    b.type = 'button';
+    if (id) b.id = id;
+    if (title) b.title = title;
+    return b;
+  }
+  function tgOff(box, on) {
+    if (!box) return;
+    if (on) box.classList.remove('off');
+    else box.classList.add('off');
+  }
+
   function buildMtPanel() {
     var p = el('div', 'jb-acc' + (mtOpen ? ' open' : ''), null, 'jxb-panel-mactype');
 
@@ -3531,14 +3820,13 @@
     bScan.title = "读取本机已安装字体：优先直接解析字体文件的名称表（中文名最准），不行再用渲染指纹配对（首次会弹一次授权）";
     line.append(tin, bScan);
     fcol.append(sel, line);
-    p.appendChild(mkRow('字体（本机已装）', fcol, 'col'));
-    if (!cfg.mtFonts.length && !mtAutoTried) {
+    p.appendChild(mkGrp('字体', [mkRow('本机已装字体', fcol, 'col')]));
+    if (!mtFonts().length && !mtAutoTried) {
       mtAutoTried = 1;
       mtScan(function (list, src) {
-        if (src !== 'api' || !list.length || cfg.mtFonts.length) return;
-        cfg.mtFonts = list.slice(0, 3000);
-        save();
-        mtFillSel(sel, cfg.mtFonts);
+        if (src !== 'api' || !list.length || mtFonts().length) return;
+        mtFontSave(list.slice(0, 3000));
+        mtFillSel(sel, mtFonts());
         sel.value = cfg.mtFont || '';
       });
     }
@@ -3549,27 +3837,80 @@
     var sw2 = el('button', 'jb-tg' + (cfg.mtSmooth !== false ? ' on' : ''));
     sw2.type = 'button';
     sw2.id = 'jb-i-mtsm';
-    p.append(mkRow('字体重写（强制用所选字体）', sw1), mkRow('字体平滑（抗锯齿）', sw2));
+    var sw3 = el('button', 'jb-tg' + (cfg.mtDeep === true ? ' on' : ''));
+    sw3.type = 'button';
+    sw3.id = 'jb-i-mtdp';
+    sw3.title = '给 Arial、雅黑、宋体等常见字族发 @font-face 别名，站点把它们写死也能换成所选字体；所选字体没装时自动跳过，不会把站点字体弄丢';
+    var sw4 = el('button', 'jb-tg' + (cfg.formFx !== false ? ' on' : ''));
+    sw4.type = 'button';
+    sw4.id = 'jb-i-mtfm';
+    sw4.title = '输入框、下拉框、按钮与 placeholder 也换成美化字体（「字体美化」同样生效）';
+    p.appendChild(mkGrp('渲染', [
+      mkRow('字体重写（强制用所选字体）', sw1),
+      mkRow('字体平滑（抗锯齿）', sw2),
+      mkRow('深度替换（站点指定字体也换）', sw3),
+      mkRow('表单控件也换字体', sw4)
+    ]));
 
-    var sw = mkMgrp('jb-i-mtst', 0, 1.5, .01, cfg.mtStroke, function (v) { return v.toFixed(2); });
-    var sh = mkMgrp('jb-i-mtsh', 0, 2, .05, cfg.mtShadow, function (v) { return v.toFixed(2); });
-    p.append(mkRow('字体描边粗细', sw.box), mkRow('字体阴影大小', sh.box));
+    var sw5 = el('button', 'jb-tg' + (cfg.mtPalt === true ? ' on' : ''));
+    sw5.type = 'button';
+    sw5.id = 'jb-i-mtpa';
+    sw5.title = 'font-feature-settings:"palt"：中文全角标点收紧，段落更紧凑；字体不支持时无效果';
+    var zm = mkMgrp('jb-i-mtzo', .8, 1.4, .05, cfg.mtZoom, function (v) { return v.toFixed(2) + '×'; });
+    var zoOn = mkMtTg('jb-i-mtzg', cfg.mtZoomOn !== false, '字号缩放总开关，关掉后整条 zoom 规则不注入');
+    zm.box.appendChild(zoOn);
+    tgOff(zm.box, cfg.mtZoomOn !== false);
+    p.appendChild(mkGrp('细节', [
+      mkRow('中文标点压缩（palt）', sw5),
+      mkRow('字号缩放', zm.box)
+    ]));
 
+    var sw6 = el('button', 'jb-tg' + (cfg.mtLiga === true ? ' on' : ''));
+    sw6.type = 'button';
+    sw6.id = 'jb-i-mtlg';
+    sw6.title = '默认关掉连字，避免 != / -> / === 被合成单个字形；开了按字体自身连字显示';
+    var ex = el('textarea', 'jb-ta-s');
+    ex.id = 'jb-i-mtex';
+    ex.rows = 2;
+    ex.value = cfg.mtEx || '';
+    ex.placeholder = '一行一个选择器，如：.my-code\n#main-title\n.sidebar';
+    ex.setAttribute('autocomplete', 'off');
+    ex.setAttribute('spellcheck', 'false');
+
+    var sw = mkMgrp('jb-i-mtst', 0, 1.5, .005, cfg.mtStroke == null ? MT_DEF.stroke : cfg.mtStroke, function (v) { return v.toFixed(2); });
+    var sh = mkMgrp('jb-i-mtsh', 0, 2, .05, cfg.mtShadow == null ? MT_DEF.shadow : cfg.mtShadow, function (v) { return v.toFixed(2); });
+    var stOn = mkMtTg('jb-i-mtsw', cfg.mtStrokeOn !== false, '描边总开关，关掉后等于 0px，不动滑块值');
+    var sdOn = mkMtTg('jb-i-mtsd', cfg.mtShadowOn !== false, '阴影总开关，关掉后阴影与阴影颜色都不生效');
+    sw.box.appendChild(stOn);
+    sh.box.appendChild(sdOn);
+    tgOff(sw.box, cfg.mtStrokeOn !== false);
+    tgOff(sh.box, cfg.mtShadowOn !== false);
     var cc = el('input');
     cc.type = 'color';
     cc.id = 'jb-i-mtc';
     cc.value = /^#[0-9a-fA-F]{6}/.test(cfg.mtShadowColor) ? cfg.mtShadowColor.slice(0, 7) : '#7c7ccd';
-    p.appendChild(mkRow('字体阴影颜色', cc));
+    p.appendChild(mkGrp('描边与阴影', [
+      mkRow('字体描边粗细', sw.box),
+      mkRow('字体阴影大小', sh.box),
+      mkRow('字体阴影颜色', cc)
+    ]));
 
-    p.appendChild(el('div', null, '字体渲染预览：永字八法 Aa Bb 0123 中文字体', 'jxb-mt-pv'));
+    p.appendChild(mkGrp('代码与排除', [
+      mkRow('代码保留连字', sw6),
+      mkRow('额外排除选择器（不换字体/不加描边）', ex, 'col')
+    ]));
+
+    p.appendChild(mkSec('预览'));
+    p.appendChild(el('div', null, '永字八法 Aa Bb 0123 中文字体渲染', 'jxb-mt-pv'));
 
     function pickFont(v) {
       cfg.mtFont = mtCanon(mtSanName(v));
       var list = mtFonts();
       if (cfg.mtFont && list.indexOf(cfg.mtFont) === -1) {
+        while (list.length >= 3000) list.pop();
         list.push(cfg.mtFont);
         mtSort(list);
-        cfg.mtFonts = list;
+        list = mtFontSave(list);
         mtFillSel(sel, list);
         sel.value = cfg.mtFont;
       } else if (sel.value !== cfg.mtFont) {
@@ -3579,11 +3920,24 @@
     function readCfg() {
       cfg.mtRewrite = sw1.classList.contains('on');
       cfg.mtSmooth = sw2.classList.contains('on');
+      cfg.mtDeep = sw3.classList.contains('on');
+      cfg.formFx = sw4.classList.contains('on');
+      cfg.mtPalt = sw5.classList.contains('on');
+      cfg.mtLiga = sw6.classList.contains('on');
+      cfg.mtZoom = zm.val();
+      cfg.mtEx = String(ex.value || '').slice(0, 4000);
       cfg.mtStroke = sw.val();
       cfg.mtShadow = sh.val();
       cfg.mtShadowColor = cc.value || '#7c7ccd';
+      cfg.mtZoomOn = zoOn.classList.contains('on');
+      cfg.mtStrokeOn = stOn.classList.contains('on');
+      cfg.mtShadowOn = sdOn.classList.contains('on');
+      tgOff(zm.box, cfg.mtZoomOn);
+      tgOff(sw.box, cfg.mtStrokeOn);
+      tgOff(sh.box, cfg.mtShadowOn);
       sw.paint();
       sh.paint();
+      zm.paint();
       save();
     }
     function live() {
@@ -3593,7 +3947,13 @@
     function liveCss() {
       readCfg();
       mtVars();
-      if (on('mactype')) applyCss();
+      applyCss();
+    }
+    var rafPend = 0;
+    function liveRaf() {
+      if (rafPend) return;
+      rafPend = 1;
+      requestAnimationFrame(function () { rafPend = 0; live(); });
     }
     sel.addEventListener('change', function () {
       tin.value = '';
@@ -3617,10 +3977,10 @@
         bScan.disabled = false;
         bScan.textContent = '扫描本机字体';
         if (!list.length) { toast('没读到字体列表，可直接手输字体名'); return; }
-        cfg.mtFonts = list.slice(0, 3000);
+        mtFontSave(list.slice(0, 3000));
         cfg.mtFont = mtCanon(cfg.mtFont);
         save();
-        mtFillSel(sel, cfg.mtFonts);
+        mtFillSel(sel, mtFonts());
         sel.value = cfg.mtFont;
         var s = String(src || ''), msg;
         if (s === 'api') msg = '已读到 ' + list.length + ' 个字体（直接解析字体文件，中文名准确）';
@@ -3633,22 +3993,47 @@
         toast(msg);
       });
     });
-    sw1.addEventListener('click', function (e) { e.preventDefault(); sw1.classList.toggle('on'); liveCss(); });
-    sw2.addEventListener('click', function (e) { e.preventDefault(); sw2.classList.toggle('on'); liveCss(); });
-    sw.rg.addEventListener('input', live);
-    sh.rg.addEventListener('input', live);
-    cc.addEventListener('input', live);
+    function tog(b) {
+      return function (e) { e.preventDefault(); b.classList.toggle('on'); liveCss(); };
+    }
+    sw1.addEventListener('click', tog(sw1));
+    sw2.addEventListener('click', tog(sw2));
+    sw3.addEventListener('click', tog(sw3));
+    sw4.addEventListener('click', tog(sw4));
+    sw5.addEventListener('click', tog(sw5));
+    sw6.addEventListener('click', tog(sw6));
+    zoOn.addEventListener('click', tog(zoOn));
+    stOn.addEventListener('click', tog(stOn));
+    sdOn.addEventListener('click', tog(sdOn));
+    sw.rg.addEventListener('input', liveRaf);
+    sh.rg.addEventListener('input', liveRaf);
+    cc.addEventListener('input', liveRaf);
+    zm.rg.addEventListener('input', function () { readCfg(); mtVars(); });
+    zm.rg.addEventListener('change', function () { readCfg(); mtVars(); applyCss(); });
+    var exT = 0;
+    ex.addEventListener('input', function () {
+      if (exT) clearTimeout(exT);
+      exT = setTimeout(function () { exT = 0; liveCss(); }, 420);
+    });
 
     var acts = el('div', 'jb-btns');
     var rst = el('button', 'jb-reset', '恢复默认');
     rst.type = 'button';
-    rst.style.cssText = 'flex:0 0 auto;padding:8px 11px;font-size:11.5px';
     rst.addEventListener('click', function () {
       sw1.classList.add('on');
       sw2.classList.add('on');
-      sw.rg.value = '.20';
-      sh.rg.value = '.35';
+      sw3.classList.add('on');
+      sw4.classList.add('on');
+      sw5.classList.remove('on');
+      sw6.classList.remove('on');
+      zoOn.classList.add('on');
+      stOn.classList.add('on');
+      sdOn.classList.add('on');
+      sw.rg.value = String(MT_DEF.stroke);
+      sh.rg.value = String(MT_DEF.shadow);
+      zm.rg.value = '1';
       cc.value = '#7c7ccd';
+      ex.value = '';
       sel.value = '';
       tin.value = '';
       cfg.mtFont = '';
@@ -3670,7 +4055,7 @@
     });
     acts.append(rst, sv);
     p.appendChild(acts);
-    p.appendChild(el('div', 'jb-note', '与「字体美化」互斥，开一个会自动关掉另一个；描边与阴影拖动即时生效；只改网页显示，不动系统字体。与字体美化共用同一套图标保护，图标字体不会被压成方框'));
+    p.appendChild(el('div', 'jb-note', '与「字体美化」互斥，开一个会自动关掉另一个；描边、阴影、字号缩放拖动即时生效，滑块右侧的开关可直接关掉该功能；只改网页显示，不动系统字体。与字体美化共用同一套图标保护，图标字体不会被压成方框。描边不会加到标题和粗体上（否则会糊），阴影是对称光晕而不是投影，选中文字时自动清掉描边阴影。默认值按浏览器内核自动选：Chromium 0.015/0.75，Firefox 0.03/0.55，macOS Safari 0.05/0.45。深度替换会在所选字体确实装了时才发 @font-face 别名，站点写死的 Arial/雅黑/宋体也能换过来；字号缩放走 CSS zoom，用 100vh 排版的站点可能有偏差，属实验功能；额外排除选择器对「字体美化」与「MacType」同时生效'));
     return p;
   }
 
@@ -3939,7 +4324,9 @@
       menuTheme: cfg.menuTheme,
       autoDarkStart: cfg.autoDarkStart, autoDarkEnd: cfg.autoDarkEnd, autoDarkFollowSystem: cfg.autoDarkFollowSystem,
       mtFont: cfg.mtFont, mtRewrite: cfg.mtRewrite, mtSmooth: cfg.mtSmooth, mtStroke: cfg.mtStroke,
-      mtShadow: cfg.mtShadow, mtShadowColor: cfg.mtShadowColor, mtFonts: cfg.mtFonts
+      mtShadow: cfg.mtShadow, mtShadowColor: cfg.mtShadowColor, mtFonts: mtFonts(),
+      mtDeep: cfg.mtDeep, formFx: cfg.formFx, mtLiga: cfg.mtLiga, mtPalt: cfg.mtPalt, mtEx: cfg.mtEx,
+      mtZoom: cfg.mtZoom, mtZoomOn: cfg.mtZoomOn, mtStrokeOn: cfg.mtStrokeOn, mtShadowOn: cfg.mtShadowOn
     }, null, 2);
   }
 
@@ -4025,13 +4412,22 @@
     if (typeof obj.mtStroke === 'number' && isFinite(obj.mtStroke)) cfg.mtStroke = mtNum(obj.mtStroke, 0, 1.5, .2);
     if (typeof obj.mtShadow === 'number' && isFinite(obj.mtShadow)) cfg.mtShadow = mtNum(obj.mtShadow, 0, 2, .35);
     if (typeof obj.mtShadowColor === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(obj.mtShadowColor)) cfg.mtShadowColor = obj.mtShadowColor;
+    if (typeof obj.mtDeep === 'boolean') cfg.mtDeep = obj.mtDeep;
+    if (typeof obj.formFx === 'boolean') cfg.formFx = obj.formFx;
+    if (typeof obj.mtLiga === 'boolean') cfg.mtLiga = obj.mtLiga;
+    if (typeof obj.mtPalt === 'boolean') cfg.mtPalt = obj.mtPalt;
+    if (typeof obj.mtEx === 'string') cfg.mtEx = String(obj.mtEx).slice(0, 4000);
+    if (typeof obj.mtZoom === 'number' && isFinite(obj.mtZoom)) cfg.mtZoom = mtNum(obj.mtZoom, .8, 1.4, 1);
+    if (typeof obj.mtZoomOn === 'boolean') cfg.mtZoomOn = obj.mtZoomOn;
+    if (typeof obj.mtStrokeOn === 'boolean') cfg.mtStrokeOn = obj.mtStrokeOn;
+    if (typeof obj.mtShadowOn === 'boolean') cfg.mtShadowOn = obj.mtShadowOn;
     if (Array.isArray(obj.mtFonts)) {
       var mf = [];
       for (q = 0; q < obj.mtFonts.length && mf.length < 3000; q++) {
         var mn = mtSanName(obj.mtFonts[q]);
         if (mn && mf.indexOf(mn) === -1) mf.push(mn);
       }
-      cfg.mtFonts = mf;
+      mtFontSave(mf);
     }
     var onList = VIS.filter(function (x) { return cfg.global[x] !== false; });
     if (onList.length > 1) enforceVisAll();
@@ -4653,7 +5049,23 @@
       ovMO.observe(mountEl(), { childList: true });
     } catch {}
   }
-
+  function bootTail() {
+    try {
+      lazySync();
+      moSync();
+      cpSync();
+      ulSync();
+      sbSync();
+      nlSync();
+      nnSync();
+      nvSync();
+      nrSync();
+      spellSync();
+      fadeSync();
+      adSync();
+      accelSync();
+    } catch {}
+  }
   function boot() {
     var mark = docEl();
     if (mark && !mark.hasAttribute('data-jxb-wb')) { try { mark.setAttribute('data-jxb-wb', ''); } catch {} }
@@ -4662,19 +5074,7 @@
     applyCss();
     barSync();
     visSync();
-    lazySync();
-    moSync();
-    cpSync();
-    ulSync();
-    sbSync();
-    nlSync();
-    nnSync();
-    nvSync();
-    nrSync();
-    spellSync();
-    fadeSync();
-    adSync();
-    accelSync();
+    soon(bootTail);
     if (D.readyState === 'loading') {
       once(D, 'DOMContentLoaded', function () {
         var head = headEl();
@@ -4684,11 +5084,11 @@
         }
         watchHead();
         keepLast();
-        fSweep(false, 30, 0);
+        fSweep(false, 14, 0);
         if (dkOn) dkCollect();
       });
     } else {
-      fSweep(true, 30);
+      fSweep(true, 14);
       if (dkOn) dkCollect();
     }
     try {
@@ -4698,6 +5098,11 @@
           watchHead();
         });
         dmo.observe(mark, { childList: true });
+      }
+    } catch {}
+    try {
+      if (D.fonts && D.fonts.addEventListener) {
+        D.fonts.addEventListener('loadingdone', function () { if (fWant()) fRecheck(); });
       }
     } catch {}
     once(W, 'load', function () { watchHead(); keepLast(); });
