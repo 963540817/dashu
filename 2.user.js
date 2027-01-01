@@ -2,7 +2,7 @@
 // @name         网页个人美化（多功能）
 // @description  大叔个人自用网页美化脚本（字体美化 / MacType 已增补 emoji 兜底、表单跟换、深度替换、标点压缩、字号缩放）
 // @author       江小白
-// @version      13
+// @version      14
 // @match        *://*/*
 // @grant        GM_setValue
 // @grant        GM_getValue
@@ -17,6 +17,7 @@
   'use strict';
 
   var W = window, D = document;
+  var IS_HTML = (function () { try { var ct = D.contentType; return !ct || String(ct).toLowerCase() === 'text/html'; } catch { return true; } })();
   var _de = D.documentElement, _body = null, _head = null;
   function docEl() { return _de || (_de = D.documentElement); }
   function bodyEl() { if (!_body || !_body.isConnected) _body = D.body; return _body; }
@@ -44,6 +45,7 @@
     return true;
   }
   var noop = function () {};
+  function hidTab() { return D.visibilityState === 'hidden'; }
   var pfT = 0, scT = 0;
   function pfBusy() { return Date.now() < pfT; }
   function pfWait(f, d) { return setTimeout(f, d || 130); }
@@ -342,7 +344,7 @@
   var IS_MOB = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|IEMobile|HarmonyOS|OpenHarmony|MiuiBrowser|Quark/i.test(UA) || (/Macintosh/.test(UA) && (navigator.maxTouchPoints || 0) > 1);
   var SB_OK = /AppleWebKit/.test(UA) && !/Firefox|FxiOS|fxios/i.test(UA);
   var PTR_SHELL = /MicroMessenger|MQQBrowser|QQ\/|UCBrowser|Quark|360SE|QihooBrowser|HuaweiBrowser|MiuiBrowser|baiduboxapp|BIDUBrowser|SogouMobileBrowser|HeyTapBrowser/i.test(UA);
-  var MOB_KEYS = ['font', 'mactype', 'visited', 'norefresh', 'imgph', 'lazy', 'noanim', 'novibrate', 'invdark', 'eye', 'eyebg', 'autodark', 'bg'];
+  var MOB_KEYS = ['font', 'mactype', 'visited', 'norefresh', 'imgph', 'lazy', 'noanim', 'novibrate', 'invdark', 'eyebg', 'autodark'];
   var PAIRS = { font: 'mactype', mactype: 'font', smooth: 'noanim', noanim: 'smooth' };
   var LOCK = Object.create(null);
   (function () {
@@ -353,6 +355,12 @@
       LOCK.norefresh = 1;
       if (!SB_OK) { LOCK.gdt = 1; LOCK.sbhide = 1; LOCK.sbsmart = 1; LOCK.sbcss = 1; }
     }
+    if (!IS_HTML) for (q = 0; q < VIS.length; q++) LOCK[VIS[q]] = 1;
+  })();
+  var VKEYS = (function () {
+    var out = [], q;
+    for (q = 0; q < KEYS.length; q++) if (LOCK[KEYS[q]] !== 1) out.push(KEYS[q]);
+    return out;
   })();
   function locked(kk) { return LOCK[kk] === 1; }
   var THEMES = [
@@ -423,8 +431,11 @@
   cfg.autoDarkStart = normHM(cfg.autoDarkStart, '19:00');
   cfg.autoDarkEnd = normHM(cfg.autoDarkEnd, '07:00');
   var AUTO_T = { inv: 1, eb: 1, eye: 1, bg: 1 };
+  var AUTO_MOB = { inv: 1, eb: 1 };
   var AUTO_OPT = [['inv', '自动反色模式'], ['eb', '自动护眼背景'], ['eye', '自动护眼模式'], ['bg', '自动随机背景']];
+  if (IS_MOB) AUTO_OPT = AUTO_OPT.filter(function (x) { return AUTO_MOB[x[0]] === 1; });
   if (typeof cfg.autoTarget !== 'string' || AUTO_T[cfg.autoTarget] !== 1) cfg.autoTarget = 'inv';
+  if (IS_MOB && AUTO_MOB[cfg.autoTarget] !== 1) cfg.autoTarget = 'inv';
   cfg.skipInv = cfg.skipInv !== false;
   cfg.skipEb = cfg.skipEb !== false;
   cfg.skipBg = cfg.skipBg !== false;
@@ -566,7 +577,7 @@
     var ov = cfg.pages[HOST] || {};
     for (var q = 0; q < VIS.length; q++) {
       var x = VIS[q];
-      if (x === kk) continue;
+      if (x === kk || locked(x)) continue;
       if (cfg.global[x] !== false || ov[x] === true) { pgOffKey(x); out.push(F[x].n); }
     }
     rebuild();
@@ -575,7 +586,7 @@
     var ov = cfg.pages[HOST];
     for (var q = 0; q < VIS.length; q++) {
       var x = VIS[q];
-      if (x === kk) continue;
+      if (x === kk || locked(x)) continue;
       var was = cfg.global[x] !== false || !!(ov && ov[x] === true);
       if (cfg.global[x] !== false) cfg.global[x] = false;
       if (ov && typeof ov[x] === 'boolean') delete ov[x];
@@ -588,6 +599,7 @@
     var q, keep = 0;
     for (q = 0; q < VISPRI.length; q++) {
       var x = VISPRI[q];
+      if (locked(x)) continue;
       if (cfg.global[x] !== false) { if (keep) cfg.global[x] = false; else keep = 1; }
     }
   }
@@ -635,7 +647,6 @@
     return /content\s*:/i.test(s.length > 16000 ? s.slice(0, 16000) : s);
   }
   function headChanged(recs) {
-    icDirty = 1;
     var hit = 0, rc = 0;
     for (var q = 0; q < recs.length; q++) {
       var r = recs[q], tg = r.target, a = r.addedNodes, b = r.removedNodes, x, nd;
@@ -643,8 +654,15 @@
         if (r.type === 'characterData' && cssEl && cssEl.textContent !== cssTxt) { try { cssEl.textContent = cssTxt; } catch {} }
         continue;
       }
-      if (r.type === 'characterData') { if (tg && tg.nodeName === 'STYLE' && tg.textContent !== tg.__jbOut && !fRcT && fWant() && fCIC(tg.textContent)) rc = 1; continue; }
+      if (r.type === 'characterData') {
+        if (tg && tg.nodeName === 'STYLE') {
+          icDirty = 1;
+          if (tg.textContent !== tg.__jbOut && !fRcT && fWant() && fCIC(tg.textContent)) rc = 1;
+        }
+        continue;
+      }
       if (tg && tg.nodeName === 'STYLE') {
+        icDirty = 1;
         if (!fRcT && fCIC(tg.textContent)) rc = 1;
         continue;
       }
@@ -654,13 +672,18 @@
         if (nd.nodeName === 'STYLE' || nd.nodeName === 'LINK') {
           if (nd !== cssEl && !nd.hasAttribute('data-jxb-pf') && !nd.hasAttribute('data-jxb-dns')) {
             hit = 1;
+            icDirty = 1;
             if (nd.nodeName === 'LINK') rc = 1;
             else if (!fRcT && fCIC(nd.textContent)) rc = 1;
           }
           break;
         }
       }
-      for (x = 0; x < b.length; x++) if (b[x] === cssEl) hit = 1;
+      for (x = 0; x < b.length; x++) {
+        nd = b[x];
+        if (nd === cssEl) hit = 1;
+        else if (nd && (nd.nodeName === 'STYLE' || nd.nodeName === 'LINK')) icDirty = 1;
+      }
     }
     if (rc) fRecheck();
     return !!hit;
@@ -709,6 +732,9 @@
       if (h.isConnected) { rec.live = 1; continue; }
       if (!rec.live) continue;
       if (rec.mo) { try { rec.mo.disconnect(); } catch {} rec.mo = null; }
+      if (rec.r.__jbMO) { try { rec.r.__jbMO.disconnect(); } catch {} rec.r.__jbMO = null; }
+      if (rec.r.__jbW2) rec.r.__jbW2 = null;
+      if (rec.r.__jbSW === 1) { rec.r.__jbSW = 0; fShN = fShN > 0 ? fShN - 1 : 0; }
       if (rec.s && rec.s.isConnected) { try { rec.s.remove(); } catch {} rec.s = null; }
       if (rec.ad) {
         try {
@@ -1006,7 +1032,7 @@
     var nd, q;
     if (icDirty) {
       if (icWild || pfBusy()) return 0;
-      if (Date.now() - icBuiltAt < 120) return 0;
+      if (Date.now() - icBuiltAt < (icRulesN > 6000 ? 1200 : (icRulesN > 2000 ? 600 : 120))) return 0;
       icBuiltAt = Date.now();
       try { icBuild(); } catch { icWild = 1; }
     }
@@ -1167,12 +1193,13 @@
     if (fRun) { fAgain = true; if (force) fAgainF = 1; if (hi) fAgainH = 1; return; }
     if (force) { fCache = Object.create(null); fCacheN = 0; }
     fCapV = hi ? F_GCS_E_HI : F_GCS_E;
-    var sl = hi ? 9 : 6;
+    var sl = 6;
     var root = bodyEl() || docEl();
     if (!root) { fCapV = F_GCS_E; return; }
     var walker;
     try { walker = D.createTreeWalker(root, 1, null); } catch { fCapV = F_GCS_E; return; }
     var re = force ? 1 : 0, first = hi ? (bud || 10) : (bud || 8);
+    if (first > 8) first = 8;
     var idx = 0, lim = cap || 20000, t0 = performance.now(), e2, n, ended = 0;
     fRun = 1;
     fRunF = force ? 1 : 0;
@@ -1278,6 +1305,7 @@
   function fShRun() {
     fShT = 0;
     if (!fWant()) { fShQ.length = 0; return; }
+    if (hidTab()) { fShT = setTimeout(fShRun, 700); return; }
     if (pfBusy()) { fShT = pfWait(fShRun); return; }
     soon(function () {
       if (!fWant()) { fShQ.length = 0; return; }
@@ -1310,7 +1338,9 @@
     if (!fWant()) return;
     for (var q = 0; q < shList.length; q++) {
       var rec = shList[q];
-      if (rec && rec.r) fShQueue(rec.r);
+      if (!rec || !rec.r) continue;
+      fShWatch(rec.r);
+      fShQueue(rec.r);
     }
   }
   function fShOff() {
@@ -1341,7 +1371,7 @@
     return a;
   }
   function eyeVar() {
-    var r = docEl();
+    var r = IS_HTML ? docEl() : null;
     if (!r) return;
     var c = hexRGB(cfg.eyeColor);
     r.style.setProperty('--jxb-eye', c[0] + ',' + c[1] + ',' + c[2]);
@@ -1646,6 +1676,7 @@
   function bgFlush() {
     bgTimer = 0;
     if (!bgOn || !bgSet) { bgPend.length = 0; return; }
+    if (hidTab()) { bgTimer = setTimeout(bgFlush, 700); return; }
     if (pfBusy()) { bgTimer = pfWait(bgFlush); return; }
     if (!cssReady()) { bgSoon(); return; }
     bgBatch();
@@ -1723,7 +1754,12 @@
       if (inv && !invSkip) rd.classList.add('jb-inv');
     }
   }
-  function autoPick() { return AUTO_T[cfg.autoTarget] === 1 ? cfg.autoTarget : 'inv'; }
+  function autoPick() {
+    var t = cfg.autoTarget;
+    if (AUTO_T[t] !== 1) return 'inv';
+    if (IS_MOB && AUTO_MOB[t] !== 1) return 'inv';
+    return t;
+  }
   function skipOf(t) {
     if (t === 'inv') return cfg.skipInv !== false;
     if (t === 'eb') return cfg.skipEb !== false;
@@ -1852,6 +1888,7 @@
   function ebBatch() {
     ebT = 0;
     if (!ebOn) { ebPend.length = 0; return; }
+    if (hidTab()) { ebT = setTimeout(ebBatch, 700); return; }
     if (pfBusy()) { ebT = pfWait(ebBatch); return; }
     ebGate = cssReady() ? 0 : 1;
     var arr = ebPend.splice(0, 300), q = 0, end = performance.now() + (D.readyState === 'loading' ? 5 : 10);
@@ -1963,7 +2000,6 @@
     var scope = root || D, list;
     if (scope.nodeType === 1) {
       if (scope.tagName === 'IMG') { lazyPick([scope]); return; }
-      try { if (!scope.querySelector('img')) return; } catch { return; }
     }
     try { list = scope.querySelectorAll ? scope.querySelectorAll('img') : null; } catch { return; }
     if (list && list.length) lazyPick(list);
@@ -1972,6 +2008,7 @@
   function lazyFlush() {
     lazyT = 0;
     if (!lazySet) { lazyPend.length = 0; lazyImgs.length = 0; return; }
+    if (hidTab()) { lazyT = setTimeout(lazyFlush, 700); return; }
     if (pfBusy()) { lazyT = pfWait(lazyFlush); return; }
     if (lazyImgs.length) lazyPick(lazyImgs.splice(0, 300));
     var end = performance.now() + 6;
@@ -2444,6 +2481,7 @@
   function nsBatch() {
     nsT = 0;
     if (!nsOn) { nsPend.length = 0; return; }
+    if (hidTab()) { nsT = setTimeout(nsBatch, 700); return; }
     if (pfBusy()) { nsT = pfWait(nsBatch); return; }
     var end = performance.now() + 6;
     while (nsPend.length && performance.now() < end) spellScan(nsPend.pop());
@@ -2527,6 +2565,7 @@
   function fdBatch() {
     fdT = 0;
     if (!fadeOn) { fdPend.length = 0; return; }
+    if (hidTab()) { fdT = setTimeout(fdBatch, 700); return; }
     if (pfBusy()) { fdT = pfWait(fdBatch); return; }
     var end = performance.now() + 5;
     while (fdPend.length && performance.now() < end) fadeScan(fdPend.pop());
@@ -2702,7 +2741,7 @@
         if (!bodyEl()) return;
         adDone();
       });
-      adMo.observe(docEl(), { childList: true, subtree: true });
+      adMo.observe(docEl(), { childList: true });
     } catch { adMo = null; }
   }
   function adDone() {
@@ -3418,6 +3457,9 @@
     + '.jb-thc.on{border-color:var(--jbm-a2);background:var(--jbm-soft)}'
     + '.jb-thc.on::after{content:"✓";position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--jbm-acc);font-weight:700}'
     + '.jb-ac{border-color:var(--jbm-bd)}'
+    + '.jb-tgt{position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;padding:8px 28px!important;gap:0!important}'
+    + '.jb-tgt>.jb-tn{flex:1 1 auto;min-width:0;text-align:center!important;text-indent:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;letter-spacing:.2px;color:inherit!important;font:inherit!important}'
+    + '.jb-tgt>.jb-mk{position:absolute!important;right:8px!important;top:50%!important;margin:0!important;transform:translateY(-50%)!important;line-height:1!important}'
     + '.jb-mk{margin-left:3px;font-size:11px;line-height:1;letter-spacing:0;color:var(--jbm-gt);opacity:.62}'
     + '.jb-ac.on{border-color:var(--jbm-a2);background:var(--jbm-soft);color:var(--jbm-nmh);font-weight:700!important}'
     + '.jb-ac.on .jb-mk{font-size:13px;color:var(--jbm-acc);opacity:1;font-weight:700!important}'
@@ -3881,6 +3923,7 @@
   function vhRun() {
     vhQT = 0;
     if (vhZ <= 0) { vhQ.length = 0; return; }
+    if (hidTab()) { vhQT = setTimeout(vhRun, 700); return; }
     if (pfBusy()) { vhQT = pfWait(vhRun); return; }
     var end = performance.now() + 4, i = 0;
     while (i < vhQ.length) {
@@ -4737,10 +4780,10 @@
     for (q = 0; q < AUTO_OPT.length; q++) {
       (function (o) {
         var sel = autoPick() === o[0];
-        var b = el('button', 'jb-chip jb-ac' + (sel ? ' on' : ''), o[1]);
+        var b = el('button', 'jb-chip jb-ac jb-tgt' + (sel ? ' on' : ''));
         b.type = 'button';
         b.dataset.tk = o[0];
-        b.appendChild(el('span', 'jb-mk', sel ? '✓' : '✗'));
+        b.append(el('span', 'jb-tn', o[1]), el('span', 'jb-mk', sel ? '✓' : '✗'));
         b.addEventListener('click', function () {
           cfg.autoTarget = o[0];
           pickChip(o[0]);
@@ -4938,7 +4981,7 @@
     if (typeof obj.autoDarkStart === 'string') cfg.autoDarkStart = normHM(obj.autoDarkStart, cfg.autoDarkStart);
     if (typeof obj.autoDarkEnd === 'string') cfg.autoDarkEnd = normHM(obj.autoDarkEnd, cfg.autoDarkEnd);
     if (typeof obj.autoDarkFollowSystem === 'boolean') cfg.autoDarkFollowSystem = obj.autoDarkFollowSystem;
-    if (typeof obj.autoTarget === 'string' && AUTO_T[obj.autoTarget] === 1) cfg.autoTarget = obj.autoTarget;
+    if (typeof obj.autoTarget === 'string' && AUTO_T[obj.autoTarget] === 1 && (!IS_MOB || AUTO_MOB[obj.autoTarget] === 1)) cfg.autoTarget = obj.autoTarget;
     if (typeof obj.skipInv === 'boolean') cfg.skipInv = obj.skipInv;
     if (typeof obj.skipEb === 'boolean') cfg.skipEb = obj.skipEb;
     if (typeof obj.skipBg === 'boolean') cfg.skipBg = obj.skipBg;
@@ -5063,10 +5106,10 @@
     var st = D.getElementById('jxb-stat');
     if (st) {
       var n = 0;
-      for (q = 0; q < KEYS.length; q++) if (on(KEYS[q])) n++;
+      for (q = 0; q < VKEYS.length; q++) if (on(VKEYS[q])) n++;
       st.textContent = '';
       var hostTxt = HOST.length > 20 ? HOST.slice(0, 20) + '…' : HOST;
-      st.append(D.createTextNode('已开启 '), el('b', null, String(n)), D.createTextNode(' / ' + KEYS.length + ' 项 · ' + (IS_MOB ? '手机端' : hostTxt)));
+      st.append(D.createTextNode('已开启 '), el('b', null, String(n)), D.createTextNode(' / ' + VKEYS.length + ' 项 · ' + (IS_MOB ? '手机端' : hostTxt)));
     }
   }
 
@@ -5644,8 +5687,7 @@
   function boot() {
     var mark = docEl();
     if (mark && !mark.hasAttribute('data-jxb-wb')) { try { mark.setAttribute('data-jxb-wb', ''); } catch {} }
-    if (on('autodark')) adWant = adTimeOn();
-    adHookup();
+    if (on('autodark')) { adWant = adTimeOn(); adHookup(); }
     applyTheme();
     eyeVar();
     applyCss();
