@@ -2,7 +2,7 @@
 // @name         网页个人美化（多功能）
 // @description  大叔个人自用网页美化脚本（字体美化 / MacType 已增补 emoji 兜底、表单跟换、深度替换、标点压缩、字号缩放）
 // @author       江小白
-// @version      12
+// @version      13
 // @match        *://*/*
 // @grant        GM_setValue
 // @grant        GM_getValue
@@ -34,16 +34,26 @@
     ? function (f) { W.requestIdleCallback(f, { timeout: 400 }); }
     : function (f) { setTimeout(f, 16); };
   var soon = function (f) { setTimeout(f, 0); };
+  var raf = function (f) { return requestAnimationFrame(f); };
+  function cssReady() {
+    if (D.readyState !== 'loading') return true;
+    try {
+      var ls = D.querySelectorAll('link[rel~="stylesheet"]'), q;
+      for (q = 0; q < ls.length && q < 8; q++) if (!ls[q].sheet) return false;
+    } catch {}
+    return true;
+  }
   var noop = function () {};
-  var pfT = 0;
+  var pfT = 0, scT = 0;
   function pfBusy() { return Date.now() < pfT; }
   function pfWait(f, d) { return setTimeout(f, d || 130); }
   function pfNeed() { return fWant() && (fPend.length > 0 || fRun === 1 || fFlushT !== 0 || vhQT !== 0); }
+  function scBusy(ms) { return Date.now() - scT < (ms || 150); }
   try {
     W.addEventListener('scroll', function () {
-      if (!pfNeed()) return;
       var n = Date.now();
-      if (n > pfT) pfT = n + 150;
+      scT = n;
+      if (n > pfT && pfNeed()) pfT = n + 150;
     }, { passive: true, capture: true });
   } catch {}
 
@@ -65,14 +75,32 @@
     + '#jxb-bar i{position:absolute;inset:0;background:linear-gradient(90deg,#8b5cf6,#ec4899,#f59e0b);box-shadow:0 0 8px rgba(139,92,246,.6)}'
     + '@keyframes jwt{0%{transform:scaleX(.04)}12%{transform:scaleX(.32)}35%{transform:scaleX(.62)}60%{transform:scaleX(.82)}100%{transform:scaleX(.94)}}';
 
+  var AD_INV = 'filter:invert(1) hue-rotate(180deg)!important';
+  var AD_ELEM = 'img,video,canvas,iframe,embed,object,svg image,'
+    + 'body [background],body [style*="url(" i]';
   var AD_CSS = 'html.jb-inv{background:#000!important}'
     + 'html.jb-inv.jb-open{background:#fff!important}'
     + 'html.jb-inv{display:block!important}'
-    + 'html.jb-inv body{filter:invert(1) hue-rotate(180deg)!important}'
-    + 'html.jb-inv img,html.jb-inv video,html.jb-inv canvas,html.jb-inv iframe,html.jb-inv embed,html.jb-inv object{filter:invert(1) hue-rotate(180deg)!important}'
-    + 'html.jb-inv{--jxb-sbi:none}';
+    + 'html.jb-inv body{' + AD_INV + '}'
+    + 'html.jb-inv :is(' + AD_ELEM + '){' + AD_INV + '}'
+    + 'html.jb-inv.jb-inv img[alt*="公式"],html.jb-inv.jb-inv img[src*="latex"],html.jb-inv.jb-inv img[src*="mathtex"],'
+    + 'html.jb-inv.jb-inv .katex img,html.jb-inv.jb-inv mjx-container img{filter:none!important}'
+    + 'html.jb-inv.jb-inv :-webkit-full-screen,html.jb-inv.jb-inv :-webkit-full-screen *,'
+    + 'html.jb-inv.jb-inv :fullscreen,html.jb-inv.jb-inv :fullscreen *{filter:none!important}'
+    + 'html.jb-inv{--jxb-sb:#3d434e;--jxb-sbi:none;--jxb-sbh:#596170;--jxb-sba:#4f8a56}'
+    + 'html.jb-inv.jb-inv::-webkit-scrollbar,html.jb-inv.jb-inv ::-webkit-scrollbar{background:#14161a!important}'
+    + 'html.jb-inv.jb-inv::-webkit-scrollbar-thumb,html.jb-inv.jb-inv ::-webkit-scrollbar-thumb{background-color:#3d434e!important;background-image:none!important;border-radius:8px!important}'
+    + 'html.jb-inv.jb-inv::-webkit-scrollbar-thumb:hover,html.jb-inv.jb-inv ::-webkit-scrollbar-thumb:hover{background-color:#596170!important}'
+    + '@supports (-moz-appearance:none){html.jb-inv{scrollbar-color:#3d434e #14161a!important}}';
 
-  var BASE_CSS = 'html.jb-open{filter:none!important}html.jb-open body{filter:none!important}';
+  var BASE_CSS = 'html.jb-open{filter:none!important}html.jb-open body{filter:none!important}'
+    + 'html.jb-open.jb-open :is(' + AD_ELEM + '){filter:none!important}';
+  var INV_SB_X = 'html.jb-inv.jb-inv.jb-sbsmart::-webkit-scrollbar-thumb,html.jb-inv.jb-inv.jb-sbcss::-webkit-scrollbar-thumb'
+    + '{background-color:transparent!important;background-image:none!important;border-radius:10px!important}'
+    + 'html.jb-inv.jb-inv.jb-sbsmart.jb-sbhot::-webkit-scrollbar-thumb{background-color:#3d434e!important;background-image:none!important}'
+    + 'html.jb-inv.jb-inv.jb-sbsmart.jb-sbhot::-webkit-scrollbar-thumb:hover{background-color:#596170!important;background-image:none!important}'
+    + 'html.jb-inv.jb-inv.jb-sbcss::-webkit-scrollbar-thumb:hover{background-color:#3d434e!important;background-image:none!important}'
+    + 'html.jb-inv.jb-inv.jb-sbcss::-webkit-scrollbar-thumb:active{background-color:#4f8a56!important;background-image:none!important}';
   var SB_W = 'html[data-jxb-wb]::-webkit-scrollbar,html[data-jxb-wb] ::-webkit-scrollbar';
   var SB_B = 'html[data-jxb-wb]::-webkit-scrollbar-button,html[data-jxb-wb] ::-webkit-scrollbar-button,html[data-jxb-wb]::-webkit-scrollbar-corner,html[data-jxb-wb] ::-webkit-scrollbar-corner,html[data-jxb-wb]::-webkit-resizer,html[data-jxb-wb] ::-webkit-resizer';
   var SB_T = 'html[data-jxb-wb]::-webkit-scrollbar-track,html[data-jxb-wb] ::-webkit-scrollbar-track,html[data-jxb-wb]::-webkit-scrollbar-track-piece,html[data-jxb-wb] ::-webkit-scrollbar-track-piece';
@@ -171,7 +199,6 @@
       n: '选中美化', t: '选中文字改深灰底亮绿字，mark 高亮换成柔和黄',
       c: '::selection{background:#333!important;color:#0f0!important}::-moz-selection{background:#333!important;color:#0f0!important}'
         + 'mark{background:rgba(255,235,59,.45)!important;color:inherit!important;border-radius:2px;padding:0 .15em}'
-        + 'html.jb-dk mark{background:rgba(255,215,0,.3)!important;color:#f0e6c8!important}'
     },
     font: {
       n: '字体美化', t: '正文统一衬线字体并加粗；CSS 级黑名单即时生效（不再等 JS 打标），图标字体/代码块/表单控件/图标载体一律排除，另有 ::before/::after 检测兜底，不会出现方框；公式、PDF 文本层、水印、播放器控制条同样排除；emoji 走彩色字体链；代码区锁等宽；可选「表单也换字体」与自定义排除选择器；与 MacType 互斥',
@@ -183,36 +210,18 @@
       get c() { return mtCss(); }
     },
     bar: { n: '加载进度', t: '页面顶部显示彩色加载进度条，加载完自动淡出', c: BAR_CSS },
-    bg: { n: '随机背景', t: '把白色背景换成随机浅色背景；与深色、护眼互斥' },
+    bg: { n: '随机背景', t: '把白色背景换成随机浅色背景；可单独设置站点已自带深色主题时是否跳过（默认跳过，行上「暗站跳过」可关）；与反色、护眼互斥' },
     visited: {
       n: '访问变色', t: '点过的链接标成紫色，回头更好找',
       c: 'a:visited{color:#7c3aed!important}a:visited:hover{color:#a855f7!important}'
-        + 'html.jb-dk a:visited{color:#a78bfa!important}html.jb-dk a:visited:hover{color:#c4b5fd!important}'
-    },
-    dark: {
-      n: '极速深色', t: '批量压暗白色表面、调亮深色文字，不套滤镜，滚动与视频不受影响；与其它视觉模式互斥',
-      c: 'html.jb-dk{color-scheme:dark!important;background:#111318!important;color:#d6d8de!important;--jxb-sb:#3d434e;--jxb-sbi:none;--jxb-sbh:#596170;--jxb-sba:#4f8a56}'
-        + 'html.jb-dk body{background-color:#15181e!important;color:#d6d8de!important}'
-        + 'html.jb-dk a:hover{text-decoration:underline!important;text-underline-offset:2px}'
-        + 'html.jb-dk input:not([type=submit]):not([type=button]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=image]):not([type=color]):not([type=range]):not([type=file]),'
-        + 'html.jb-dk textarea,html.jb-dk select{background-color:#1b1f26!important;color:#d6d8de!important;border-color:#3a414c!important}'
-        + 'html.jb-dk ::placeholder{color:#8b909b!important;opacity:1}'
-        + 'html.jb-dk option,html.jb-dk optgroup{background-color:#1b1f26!important;color:#d6d8de!important}'
-        + 'html.jb-dk ::selection{background:#3c4b6d;color:#fff}'
-        + 'html.jb-dk :focus-visible{outline:2px solid #6f9bff!important;outline-offset:1px}'
-        + 'html.jb-dk :disabled,html.jb-dk [aria-disabled=true]{color:#8b909b!important}'
-        + 'html.jb-dk hr{border:0;border-top:1px solid #2c323b!important}'
-        + 'html.jb-dk mark{background-color:#4a4022!important;color:#f0e6c8!important}'
-        + 'html.jb-dk ::-webkit-scrollbar-thumb{background-color:var(--jxb-sb)}'
-        + 'html.jb-dk ::-webkit-scrollbar-thumb:hover{background-color:var(--jxb-sbh)}'
     },
     invdark: {
-      n: '极速反色', t: '整页反色，还原最彻底但会掉帧、fixed 定位失效；只在深色失效的站用；与其它视觉模式互斥',
+      n: '反色模式', t: '整页反色，还原最彻底但会掉帧、fixed 定位失效；可单独设置站点已自带深色主题时是否跳过（默认跳过，行上「暗站跳过」可关）；与其它视觉模式互斥',
       c: AD_CSS
     },
     eye: { n: '护眼模式', t: '叠一层自定义护眼色滤层；点色块可吸网页颜色' },
     eyebg: {
-      n: '护眼背景', t: '直接把白底换成护眼色底色，字更清楚、图片视频不受影响；与其它视觉模式互斥'
+      n: '护眼背景', t: '直接把白底换成护眼色底色，字更清楚、图片视频不受影响；可单独设置站点已自带深色主题时是否跳过（默认跳过，行上「暗站跳过」可关）；与其它视觉模式互斥'
     },
     link: {
       n: '外链高亮', t: 'http 链接加虚线点状下划线，abbr 同样标记',
@@ -247,30 +256,13 @@
     lazy: { n: '图片懒载', t: '图片改用浏览器原生懒加载，省流量省内存' },
     hover: { n: '悬停加强', t: '悬停链接加淡色背景与下划线', c: 'a:hover{background:rgba(59,130,246,.12)!important;text-decoration:underline!important;border-radius:3px;transition:background .15s}' },
     accel: { n: '网页加速', t: '悬停链接时预加载页面；点本行展开设置' },
-    anchor: {
-      n: '锚点偏移', t: '锚点跳转让开 84px 吸顶导航',
-      c: 'html{scroll-padding-top:84px!important}'
-    },
     wrap: {
       n: '防横溢出', t: '长链接、代码强制断行，避免横向滚动',
       c: 'a,pre,code,td,th,p,li,dd,blockquote,figcaption{overflow-wrap:anywhere}'
         + 'pre code{overflow-wrap:normal}'
     },
-    tbl: {
-      n: '表格美化', t: '表格斑马纹 + 表头吸顶，长表格更好读',
-      c: 'table{border-collapse:separate!important;border-spacing:0!important}'
-        + 'th,td{border-bottom:1px solid rgba(127,127,127,.22)!important;padding:8px 10px!important;vertical-align:top}'
-        + 'tbody tr:nth-child(even)>*{background:rgba(127,127,127,.06)!important}'
-        + 'tbody tr:hover>*{background:rgba(127,127,127,.14)!important}'
-        + 'thead th{position:sticky!important;top:0!important;z-index:2;background:rgba(127,127,127,.14)!important}'
-    },
     cpclean: { n: '复制净化', t: '复制正文时清掉来源尾巴与多余空行，并接回被折断的中文' },
     urlclean: { n: '链接清洗', t: '去掉 utm_*、spm 等跟踪参数，地址栏与复制的链接一起清' },
-    autofill: {
-      n: '填充修正', t: '修掉 Chrome 自动填充的刺眼淡蓝底，深色下换成深色输入框',
-      c: 'input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,textarea:-webkit-autofill,textarea:-webkit-autofill:focus,select:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #fff inset!important;-webkit-text-fill-color:#111!important;transition:background-color 9999s ease-out 0s!important}'
-        + 'html.jb-dk input:-webkit-autofill,html.jb-dk input:-webkit-autofill:hover,html.jb-dk input:-webkit-autofill:focus,html.jb-dk textarea:-webkit-autofill,html.jb-dk textarea:-webkit-autofill:focus,html.jb-dk select:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #1b1f26 inset!important;-webkit-text-fill-color:#d6d8de!important}'
-    },
     noleave: { n: '免离开确认', t: '屏蔽「确定要离开吗」的 beforeunload 弹窗' },
     nonotify: { n: '免通知请求', t: '通知权限请求一律自动拒绝，不再弹框' },
     nospell: { n: '免拼写检查', t: '输入框关掉拼写检查，不再满屏红波浪线' },
@@ -282,7 +274,7 @@
         + 'html body{overscroll-behavior-y:contain!important}'
         + 'html body :is(div,main,section,article,aside,header,footer,nav,ul,ol,dl,li,table,pre,form,figure,details,dialog,textarea){overscroll-behavior-y:contain!important}'
     },
-    autodark: { n: '自动深色', t: '到点自动进深色、白天恢复；可设起止时间与跟随系统，点本行展开设置' }
+    autodark: { n: '自动模式', t: '到点自动启用你在设置里选的模式：自动反色模式（默认）/ 自动护眼背景 / 自动护眼模式 / 自动随机背景；各模式的「暗站跳过」开关决定站点已自带深色主题时是否跳过；可设起止时间与跟随系统，点本行展开设置' }
   };
 
   var mtExSig = '', mtExTxt = '';
@@ -327,9 +319,9 @@
 
   var GROUPS = [
     { n: '🎨 视觉美化', k: ['gdt', 'sbsmart', 'sbcss', 'sbhide', 'tp', 'wb', 'font', 'mactype', 'round', 'imgph', 'imgfade', 'hover', 'link', 'visited', 'bar'] },
-    { n: '📖 阅读体验', k: ['anchor', 'wrap', 'tbl', 'smooth', 'unlock'] },
-    { n: '🔧 实用工具', k: ['autofill', 'nonotify', 'nospell', 'novibrate', 'norefresh', 'cpclean', 'urlclean', 'noleave'] },
-    { n: '🌗 视觉模式', k: ['dark', 'invdark', 'eye', 'eyebg', 'autodark', 'bg'] },
+    { n: '📖 阅读体验', k: ['wrap', 'smooth', 'unlock'] },
+    { n: '🔧 实用工具', k: ['nonotify', 'nospell', 'novibrate', 'norefresh', 'cpclean', 'urlclean', 'noleave'] },
+    { n: '🌗 视觉模式', k: ['invdark', 'eye', 'eyebg', 'autodark', 'bg'] },
     { n: '⚡ 性能增强', k: ['accel', 'lazy', 'noanim'] }
   ];
 
@@ -344,13 +336,13 @@
   CSS_SET.autodark = 1; CSS_SET.eye = 1; CSS_SET.invdark = 1;
   var DEF_ON = { gdt: 1, font: 1 };
   var DEF_VER = 1;
-  var VIS = ['bg', 'dark', 'invdark', 'eye', 'eyebg', 'autodark'];
-  var VISPRI = ['dark', 'invdark', 'autodark', 'eye', 'eyebg', 'bg'];
+  var VIS = ['bg', 'invdark', 'eye', 'eyebg', 'autodark'];
+  var VISPRI = ['invdark', 'autodark', 'eye', 'eyebg', 'bg'];
   var UA = (navigator.userAgent || '').toString();
   var IS_MOB = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|IEMobile|HarmonyOS|OpenHarmony|MiuiBrowser|Quark/i.test(UA) || (/Macintosh/.test(UA) && (navigator.maxTouchPoints || 0) > 1);
   var SB_OK = /AppleWebKit/.test(UA) && !/Firefox|FxiOS|fxios/i.test(UA);
   var PTR_SHELL = /MicroMessenger|MQQBrowser|QQ\/|UCBrowser|Quark|360SE|QihooBrowser|HuaweiBrowser|MiuiBrowser|baiduboxapp|BIDUBrowser|SogouMobileBrowser|HeyTapBrowser/i.test(UA);
-  var MOB_KEYS = ['font', 'mactype', 'visited', 'norefresh', 'imgph', 'lazy', 'noanim', 'novibrate'];
+  var MOB_KEYS = ['font', 'mactype', 'visited', 'norefresh', 'imgph', 'lazy', 'noanim', 'novibrate', 'invdark', 'eye', 'eyebg', 'autodark', 'bg'];
   var PAIRS = { font: 'mactype', mactype: 'font', smooth: 'noanim', noanim: 'smooth' };
   var LOCK = Object.create(null);
   (function () {
@@ -430,6 +422,12 @@
   if (typeof cfg.autoDarkFollowSystem !== 'boolean') cfg.autoDarkFollowSystem = true;
   cfg.autoDarkStart = normHM(cfg.autoDarkStart, '19:00');
   cfg.autoDarkEnd = normHM(cfg.autoDarkEnd, '07:00');
+  var AUTO_T = { inv: 1, eb: 1, eye: 1, bg: 1 };
+  var AUTO_OPT = [['inv', '自动反色模式'], ['eb', '自动护眼背景'], ['eye', '自动护眼模式'], ['bg', '自动随机背景']];
+  if (typeof cfg.autoTarget !== 'string' || AUTO_T[cfg.autoTarget] !== 1) cfg.autoTarget = 'inv';
+  cfg.skipInv = cfg.skipInv !== false;
+  cfg.skipEb = cfg.skipEb !== false;
+  cfg.skipBg = cfg.skipBg !== false;
   for (i = 0; i < KEYS.length; i++) if (typeof cfg.global[KEYS[i]] !== 'boolean') cfg.global[KEYS[i]] = !!DEF_ON[KEYS[i]];
   if (cfg.defVer !== DEF_VER) {
     for (i = 0; i < KEYS.length; i++) cfg.global[KEYS[i]] = !!DEF_ON[KEYS[i]];
@@ -775,6 +773,7 @@
   } catch {}
 
 
+  var F_SP = /\S/, F_URL = /^https?:\/\//i;
   var ICON_PUA = /[\uE000-\uF8FF]/;
   var ICON_ESC = /\\[eEfF][0-9a-fA-F]{2,4}/;
   var ICON_FF = /icon|awesome|glyph|icomoon|entypo|typicon|ionicon|material|symbol|wingding|dingbat|fontello|themify|devicon|octicon|lineicon|feather|remix|boxicon|tabler|lucide|anticon/i;
@@ -824,7 +823,7 @@
     for (c = e.firstChild; c; c = c.nextSibling) {
       if (c.nodeType !== 3) continue;
       v = c.nodeValue;
-      if (!v || !/\S/.test(v)) continue;
+      if (!v || !F_SP.test(v)) continue;
       if (ICON_PUA.test(v)) return 2;
       return 1;
     }
@@ -867,6 +866,7 @@
   }
   var ICON_SEL_MAX = 64, ICON_RULE_MAX = 40000, ICON_GEN = 0, ICON_SAFE = /emoji|symbol|twemoji/i;
   var icSels = [], icDescF = [], icWild = 0, icDirty = 1, icSheetN = -1, icAdN = -1, icSigV = -1, icRulesN = 0, icBuiltAt = 0, icChkAt = 0;
+  var icAll = '', icDescAll = '';
   function icStrip(sel) {
     var s = String(sel || '').replace(/::(before|after|first-line|first-letter|marker|selection|placeholder|backdrop|cue)\b/gi, '');
     return s.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
@@ -924,6 +924,27 @@
     for (i = 0; i < an; i++) { try { r = ad[i].cssRules; s += r ? r.length * 3 : 0; } catch { s += 7777; } }
     return s;
   }
+  function icCached(key, rules) {
+    if (!rules) return;
+    if (!key) { icWalk(rules); return; }
+    var cnt = rules.length, c = key.__jbIcC, q, st, lk = cnt;
+    if (key.nodeType === 1) { try { lk = cnt * 1000003 + (key.textContent || '').length; } catch {} }
+    if (c && c.l === lk) {
+      icRulesN += cnt;
+      if (icRulesN > ICON_RULE_MAX) { icWild = 1; return; }
+      for (q = 0; q < c.s.length; q++) {
+        if (icSels.length >= ICON_SEL_MAX) { icWild = 1; return; }
+        st = c.s[q];
+        if (icSels.indexOf(st) < 0) { icSels.push(st); icDescF.push(c.d[q]); }
+      }
+      return;
+    }
+    var s0 = icSels.length;
+    icWalk(rules);
+    if (!icWild) {
+      try { key.__jbIcC = { l: lk, s: icSels.slice(s0), d: icDescF.slice(s0) }; } catch {}
+    }
+  }
   function icBuild() {
     icDirty = 0;
     icWild = 0;
@@ -941,19 +962,23 @@
       try { rules = ss[i].cssRules; } catch { icWild = 1; break; }
       if (!rules) { icWild = 1; break; }
       if (!rules.length && own && own.tagName === 'LINK') { icWild = 1; break; }
-      icWalk(rules);
+      icCached(own || ss[i], rules);
     }
     for (i = 0; i < an && !icWild; i++) {
       if (ad[i] === docSheet || ad[i] === shSheet) continue;
       try { rules = ad[i].cssRules; } catch { icWild = 1; break; }
       if (!rules) { icWild = 1; break; }
-      icWalk(rules);
+      icCached(ad[i], rules);
     }
     icSigV = icSig();
+    icAll = icSels.length ? icSels.join(',') : '';
+    var desc = [], dl = icSels.length;
+    for (i = 0; i < dl; i++) if (icDescF[i] === 1) desc.push(icSels[i]);
+    icDescAll = desc.length ? desc.join(',') : '';
   }
   function icTick() {
     var t = performance.now();
-    if (t - icChkAt < 800) return;
+    if (t - icChkAt < 1600) return;
     icChkAt = t;
     if (icDirty || icWild) return;
     if (icSig() !== icSigV) icDirty = 1;
@@ -964,21 +989,16 @@
     return ICON_FF.test(st) ? 1 : 0;
   }
   function icOwn(e) {
-    var v = e.__jbIS, g = ICON_GEN, i, n = icSels.length, hit = icStyleIcon(e) ? 1 : 0;
+    var v = e.__jbIS, g = ICON_GEN, hit = icStyleIcon(e) ? 1 : 0;
     if (v && (v >> 1) === g) return v & 1;
-    for (i = 0; i < n && !hit; i++) {
-      try { if (e.matches(icSels[i])) hit = 1; } catch { icWild = 1; hit = 1; }
-    }
+    if (!hit && icAll) { try { if (e.matches(icAll)) hit = 1; } catch { icWild = 1; hit = 1; } }
     e.__jbIS = (g << 1) | hit;
     return hit;
   }
   function icAnc(n) {
-    var v = n.__jbIA, g = ICON_GEN, i, m = icSels.length, hit = 0;
+    var v = n.__jbIA, g = ICON_GEN, hit = 0;
     if (v && (v >> 1) === g) return v & 1;
-    for (i = 0; i < m && !hit; i++) {
-      if (icDescF[i] !== 1) continue;
-      try { if (n.matches(icSels[i])) hit = 1; } catch { icWild = 1; hit = 1; }
-    }
+    if (icDescAll) { try { if (n.matches(icDescAll)) hit = 1; } catch { icWild = 1; hit = 1; } }
     n.__jbIA = (g << 1) | hit;
     return hit;
   }
@@ -992,7 +1012,9 @@
     }
     if (icWild || !e.matches) return 0;
     if (icStyleIcon(e)) return 0;
+    if (!icAll) return 1;
     if (icOwn(e)) return 0;
+    if (!icDescAll) return 1;
     nd = e.parentElement;
     q = 1;
     while (nd && nd.nodeType === 1 && q < 40) {
@@ -1023,7 +1045,8 @@
     }
     var cl = e.className;
     if (cl && FONT_SKIP_CLS.test(cl)) return 0;
-    var fwv = e.style && e.style.fontWeight ? e.style.fontWeight : '';
+    var fwv = '';
+    if (e.hasAttribute && e.hasAttribute('style')) { var stx = e.style; fwv = (stx && stx.fontWeight) || ''; }
     var sig = sh ? e.tagName + '\u0001' + (cl || '') + '\u0001' + (e.childElementCount ? 1 : 0) + '\u0001' + fwv
       : e.tagName + '\u0001' + (cl || '') + '\u0001' + fwv;
     var hit = fCache[sig];
@@ -1328,9 +1351,12 @@
     var s = '';
     for (var q = 0; q < CSS_KEYS.length; q++) { var kk = CSS_KEYS[q]; if (cOn[kk] === true) s += F[kk].c; }
     if (fWant()) s += codeCss('html[data-jxb-wb] ');
-    if (cOn.autodark === true && cOn.dark !== true) s += F.dark.c;
-    if (cOn.eye === true) s += eyeCss();
-    if (cOn.invdark === true) s += BASE_CSS;
+    if (eyeActive()) s += eyeCss();
+    if (cOn.invdark === true || cOn.autodark === true) {
+      if (cOn.invdark !== true) s += AD_CSS;
+      s += BASE_CSS;
+      if (cOn.sbsmart === true || cOn.sbcss === true) s += INV_SB_X;
+    }
     return s;
   }
   function applyCss() {
@@ -1487,7 +1513,7 @@
       for (var r = lines.length - 1; r >= 0; r--) if (lines[r].trim()) { last = r; break; }
       if (last < 0) break;
       tx = lines[last].trim();
-      if (tx.length > 100 || !CP_TAIL.test(tx) || /^https?:\/\//i.test(tx)) break;
+      if (tx.length > 100 || !CP_TAIL.test(tx) || F_URL.test(tx)) break;
       lines.splice(last, 1);
     }
     var out = [], prevOpen = false, w, raw, tr, body, ind, cand, sep;
@@ -1511,7 +1537,7 @@
     while (out.length && !out[0]) out.shift();
     while (out.length && !out[out.length - 1]) out.pop();
     var res = out.join('\n').replace(/\n{3,}/g, '\n\n');
-    return /\S/.test(res) ? res : t;
+    return F_SP.test(res) ? res : t;
   }
   var cpFn = null, urlFixed = false, cpDone = 0;
   function cpOn(e) {
@@ -1519,7 +1545,7 @@
       var sel = D.getSelection();
       if (!sel || sel.isCollapsed || !sel.rangeCount) return;
       var txt = sel.toString();
-      if (!txt || !/\S/.test(txt)) return;
+      if (!txt || !F_SP.test(txt)) return;
       var out = txt;
       if (on('cpclean')) out = cpClean(out, sel);
       if (on('urlclean')) out = urlCleanText(out);
@@ -1554,7 +1580,7 @@
     return m;
   }
   var BG_TAG = tagMap(BG_SEL);
-  var bgOn = false, bgPend = [], bgTimer = 0, bgSet = null, bgLim = 480, bgTick = 0, bgIdx = 0;
+  var bgOn = false, bgPend = [], bgTimer = 0, bgSet = null, bgLim = 480, bgTick = 0, bgIdx = 0, bgRaf = 0, bgGen = 0;
   function bgOwn(n) {
     if (!bgSet || !n || n.nodeType !== 1 || !n.isConnected) return false;
     if (!BG_TAG[n.tagName]) return false;
@@ -1581,23 +1607,30 @@
   function bgRoot() {
     var b = bodyEl(), r = docEl();
     if (!bgOrig) bgOrig = { b: b ? b.style.backgroundColor : '', r: r ? r.style.backgroundColor : '' };
-    if (b) { b.style.backgroundColor = BG_PAL[(bgIdx++) & 7]; bgSet.add(b); }
-    if (r) { r.style.backgroundColor = BG_PAL[(bgIdx++) & 7]; bgSet.add(r); }
+    if (b && !bgSet.has(b)) { b.style.backgroundColor = BG_PAL[(bgIdx++) & 7]; bgSet.add(b); }
+    if (r && !bgSet.has(r)) { r.style.backgroundColor = BG_PAL[(bgIdx++) & 7]; bgSet.add(r); }
   }
   function bgScan() {
-    var list;
-    try { list = D.querySelectorAll(BG_SEL); } catch { return; }
-    var idx = 0, total = Math.min(list.length, 3000);
+    if (!bgOn || !bgSet) return;
+    var gen = ++bgGen, rounds = 0, list = null, idx = 0, total = 0;
+    function query() {
+      try { list = D.querySelectorAll(BG_SEL); } catch { list = null; }
+      idx = 0;
+      total = list ? Math.min(list.length, 3000) : 0;
+    }
+    query();
     (function step() {
-      if (!bgOn || !bgSet) return;
-      if (pfBusy()) { pfWait(function () { idle(step); }); return; }
-      var end = performance.now() + 5;
+      if (!bgOn || !bgSet || gen !== bgGen) return;
+      if (pfBusy()) { pfWait(function () { raf(step); }); return; }
+      if (!cssReady()) { raf(step); return; }
+      var end = performance.now() + 4;
       while (idx < total && bgSet.size < bgLim) {
         bgPend.push(list[idx++]);
-        if (bgPend.length >= 128) { bgBatch(); if (performance.now() > end) break; }
+        if (bgPend.length >= 160) { bgBatch(); if (performance.now() > end) break; }
       }
-      if (bgOn && bgPend.length) bgBatch();
-      if (bgOn && idx < total && bgSet.size < bgLim) idle(step);
+      if (bgPend.length) bgBatch();
+      if (idx < total && bgSet.size < bgLim) { raf(step); return; }
+      if (D.readyState === 'loading' && bgSet.size < bgLim && ++rounds < 10) { query(); setTimeout(function () { raf(step); }, 110); }
     })();
   }
   function bgDom() {
@@ -1605,29 +1638,40 @@
     bgRoot();
     bgScan();
   }
+  function bgSoon() {
+    if (bgTimer || bgRaf) return;
+    if (D.readyState === 'complete') { bgTimer = setTimeout(bgFlush, 60); return; }
+    bgRaf = raf(function () { bgRaf = 0; bgFlush(); });
+  }
   function bgFlush() {
     bgTimer = 0;
     if (!bgOn || !bgSet) { bgPend.length = 0; return; }
     if (pfBusy()) { bgTimer = pfWait(bgFlush); return; }
+    if (!cssReady()) { bgSoon(); return; }
     bgBatch();
     if (++bgTick >= 20) {
       bgTick = 0;
       bgSet.forEach(function (x) { if (!x.isConnected) bgSet.delete(x); });
     }
-    if (bgPend.length && bgSet.size < bgLim) bgTimer = setTimeout(bgFlush, 90);
+    if (bgPend.length && bgSet.size < bgLim) bgSoon();
   }
-  function bgQueue() { if (!bgTimer) bgTimer = setTimeout(bgFlush, 90); }
+  function bgQueue() {
+    if (!pfBusy() && bgPend.length <= 400) { bgBatch(); return; }
+    bgSoon();
+  }
   function bgStart() {
     if (bgOn) return;
     bgOn = true;
     bgSet = new Set();
     bgRoot();
+    bgScan();
     if (D.readyState === 'loading') { once(D, 'DOMContentLoaded', bgDom); once(W, 'load', bgDom); }
-    else { idle(bgScan); once(W, 'load', bgDom); }
+    else once(W, 'load', bgDom);
   }
   function bgStop() {
     bgOn = false;
     if (bgTimer) { clearTimeout(bgTimer); bgTimer = 0; }
+    if (bgRaf) { cancelAnimationFrame(bgRaf); bgRaf = 0; }
     bgPend.length = 0;
     if (bgSet) {
       bgSet.forEach(function (n) {
@@ -1645,17 +1689,11 @@
       bgOrig = null;
     }
   }
-  function bgSync() { if (on('bg') && !darkActive() && !on('eyebg')) bgStart(); else bgStop(); }
-  var DK_SEL = 'div,section,article,main,aside,header,footer,nav,ul,ol,li,table,thead,tbody,tfoot,tr,td,th,dl,dt,dd,blockquote,p,h1,h2,h3,h4,h5,h6,h7,h8,h9,form,fieldset,legend,figure,figcaption,details,summary,pre,address';
-  var DK_BOX = tagMap(DK_SEL);
-  var DK_SKIP_TAG = tagMap('script,style,noscript,title,meta,link,br,hr,img,video,audio,canvas,iframe,svg,path,use,source,picture,object,embed,template');
-  var DK_SKIP_SEL = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-eye-mix,#jxb-bar,#jxb-toast,#jxb-tm-pop,#jxb-mt-pv';
-  var DK_TXT = 'rgb(214,216,222)';
-  var DK_MID = 'rgb(190,192,198)';
-  var DK_FG = 158, DK_BG = 178;
-  var DK_TEXT_RE = /[^\s\u3000\u200b\u200c\u200d]/;
-  var dkOn = false, dkWork = null, dkSeen = null, dkOps = null, dkBgC = null;
-  var dkIdx = 0, dkCount = 0, dkRaf = 0, dkSweepT = 0, dkLim = 40000, dkTimer = 0, dkSeenN = 0, dkBgN = 0;
+  function bgActive() { return on('bg') || autoIs('bg'); }
+  function bgSync() {
+    if (!bgActive() || !docEl() || !(bodyEl() || adKnown === 1) || invActive() || ebActive() || (cfg.skipBg !== false && adSiteDark())) { bgStop(); return; }
+    bgStart();
+  }
   var uiOpen = 0;
   function dkLum(r, g, b) { return r * .299 + g * .587 + b * .114; }
   var dkRGBc = Object.create(null), dkRGBN = 0;
@@ -1670,276 +1708,40 @@
     dkRGBc[s] = out; dkRGBN++;
     return out;
   }
-  function dkShade(c) {
-    return 'rgb(' + Math.round(c[0] * .13 + 16) + ',' + Math.round(c[1] * .13 + 18) + ',' + Math.round(c[2] * .13 + 22) + ')';
-  }
-  function dkLight(c) {
-    var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
-    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = 0, nl = .78, ns, q, p;
-    if (mx > mn) {
-      d = mx - mn;
-      s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
-      if (mx === r) h = (g - b) / d + (g < b ? 6 : 0);
-      else if (mx === g) h = (b - r) / d + 2;
-      else h = (r - g) / d + 4;
-      h /= 6;
-    }
-    if (!(s > .14) || !isFinite(h)) return dkLum(c[0], c[1], c[2]) <= 90 ? DK_TXT : DK_MID;
-    ns = s > .68 ? .68 : s;
-    q = nl < .5 ? nl * (1 + ns) : nl + ns - nl * ns;
-    p = 2 * nl - q;
-    function hue(t) {
-      if (t < 0) t += 1;
-      if (t > 1) t -= 1;
-      if (t < 1 / 6) return p + (q - p) * 6 * t;
-      if (t < .5) return q;
-      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-      return p;
-    }
-    return 'rgb(' + Math.round(hue(h + 1 / 3) * 255) + ',' + Math.round(hue(h) * 255) + ',' + Math.round(hue(h - 1 / 3) * 255) + ')';
-  }
-  function dkGradText(cs) { return cs.backgroundClip === 'text' || cs.webkitBackgroundClip === 'text'; }
-  function dkNote(n) {
-    var st = n.style;
-    if (!st) return 7;
-    var f = n.__jbF;
-    if (f !== undefined) return f;
-    var b = st.getPropertyValue('background-color'), c = st.getPropertyValue('color'), t = st.getPropertyValue('-webkit-text-fill-color');
-    try {
-      n.__jbS = (b || c || t) ? b + '\u0001' + st.getPropertyPriority('background-color') + '\u0001' + c + '\u0001' + st.getPropertyPriority('color') + '\u0001' + t + '\u0001' + st.getPropertyPriority('-webkit-text-fill-color') : '';
-      n.__jbF = 0;
-    } catch { return 7; }
-    dkCount++;
-    return 0;
-  }
-  function dkPush(n) {
-    if (!dkOn || dkCount >= dkLim || !n || n.nodeType !== 1 || !n.isConnected) return;
-    if (DK_SKIP_TAG[n.tagName] || dkSeen.has(n)) return;
-    if (uiOpen && n.closest && n.closest(DK_SKIP_SEL)) return;
-    if (dkSeenN > 40000) { dkSeen = new WeakSet(); dkSeenN = 0; }
-    dkSeen.add(n); dkSeenN++;
-    dkWork.push(n);
-  }
-  function dkScope(root) {
-    if (!dkOn || !root || root.nodeType !== 1) return;
-    if (DK_SKIP_TAG[root.tagName]) return;
-    dkPush(root);
-    if (!root.firstChild) return;
-    if (root.__jbDk === 1) return;
-    if (dkWork.length > 20000) return;
-    if (dkWork.length - dkIdx > 4000) return;
-    root.__jbDk = 1;
-    var cap = 6000, node, p, cnt = 0, walker;
-    try { walker = D.createTreeWalker(root, 5, null); } catch { walker = null; }
-    if (!walker) return;
-    while ((node = walker.nextNode())) {
-      if (++cnt > cap) break;
-      if (node.nodeType === 3) {
-        p = node.parentNode;
-        if (!p || p.nodeType !== 1 || DK_SKIP_TAG[p.tagName]) continue;
-        if (!DK_TEXT_RE.test(node.nodeValue || '')) continue;
-        dkPush(p);
-      } else {
-        node.__jbDk = 1;
-        if (DK_BOX[node.tagName]) dkPush(node);
-      }
+  var fsHide = 0, invWarn = 0, invSkip = 0;
+  function fsSync() {
+    var rd = docEl();
+    if (!rd) return;
+    var inv = invActive(), f = inv && (D.fullscreenElement || D.webkitFullscreenElement);
+    if (f) {
+      fsHide = 1;
+      rd.classList.remove('jb-inv');
+      rd.classList.add('jb-fs');
+    } else {
+      fsHide = 0;
+      rd.classList.remove('jb-fs');
+      if (inv && !invSkip) rd.classList.add('jb-inv');
     }
   }
-
-  var dkWalk = null, dkElems = null, dkEIdx = 0, dkColOn = 0;
-  function dkColStep(sync) {
-    if (!dkOn || !dkColOn) { dkWalk = null; dkElems = null; dkColOn = 0; return; }
-    var t0 = performance.now(), node, p, cnt = 0, bud = sync ? 25 : 9;
-    if (dkWalk) {
-      while ((node = dkWalk.nextNode())) {
-        p = node.parentNode;
-        if (p && p.nodeType === 1 && !DK_SKIP_TAG[p.tagName] && DK_TEXT_RE.test(node.nodeValue || '')) dkPush(p);
-        if ((++cnt & 127) === 0 && performance.now() - t0 > bud) { setTimeout(dkColStep, 0); return; }
-      }
-      dkWalk = null;
-    }
-    if (!dkElems) {
-      var root = bodyEl() || docEl();
-      if (!root) { dkColOn = 0; return; }
-      try { dkElems = root.querySelectorAll(DK_SEL); } catch { dkElems = null; }
-      dkEIdx = 0;
-    }
-    if (dkElems) {
-      var len = dkElems.length < 30000 ? dkElems.length : 30000;
-      while (dkEIdx < len) {
-        dkPush(dkElems[dkEIdx++]);
-        if ((dkEIdx & 127) === 0 && performance.now() - t0 > bud) { setTimeout(dkColStep, 0); return; }
-      }
-    }
-    dkElems = null; dkColOn = 0;
-    dkKick();
+  function autoPick() { return AUTO_T[cfg.autoTarget] === 1 ? cfg.autoTarget : 'inv'; }
+  function skipOf(t) {
+    if (t === 'inv') return cfg.skipInv !== false;
+    if (t === 'eb') return cfg.skipEb !== false;
+    if (t === 'bg') return cfg.skipBg !== false;
+    return false;
   }
-  function dkCollect() {
-    if (!dkWork) return;
-    var root = bodyEl() || docEl();
-    if (!root) return;
-    if (dkWork.length > 60000) { dkWork.length = 0; dkIdx = 0; }
-    if (dkColOn) return;
-    dkColOn = 1;
-    dkWalk = null; dkElems = null; dkEIdx = 0;
-    if (DK_SKIP_TAG[root.tagName]) { dkColOn = 0; return; }
-    dkPush(root);
-    try { dkWalk = D.createTreeWalker(root, 4, null); } catch { dkWalk = null; }
-    dkColStep(true);
+  function autoSkip() { return skipOf(autoPick()) && adSiteDark() === true; }
+  function autoWant() {
+    if (!on('autodark') || adWant !== true || !(!!bodyEl() || adKnown === 1) || !docEl()) return false;
+    return !autoSkip();
   }
-  function dkEffBg(n, own) {
-    var res;
-    if (dkBgC.has(n)) return dkBgC.get(n);
-    if (own === undefined) { try { own = dkRGB(getComputedStyle(n).backgroundColor); } catch { own = null; } }
-    if (own) res = { c: own, light: dkLum(own[0], own[1], own[2]) > DK_BG, owner: n };
-    else {
-      var p = n.parentElement;
-      res = (p && p.nodeType === 1) ? dkEffBg(p) : { c: [17, 19, 24], light: false, owner: null };
-    }
-    if (dkBgN > 12000) { dkBgC = new WeakMap(); dkBgN = 0; }
-    dkBgC.set(n, res); dkBgN++;
-    return res;
+  function autoIs(t) { return autoWant() && autoPick() === t; }
+  function autoName() {
+    for (var q = 0; q < AUTO_OPT.length; q++) if (AUTO_OPT[q][0] === autoPick()) return AUTO_OPT[q][1];
+    return AUTO_OPT[0][1];
   }
-  function dkRead(n, ops) {
-    if (!n || !n.isConnected) return;
-    var cs;
-    try { cs = getComputedStyle(n); } catch { return; }
-    var bg = dkRGB(cs.backgroundColor), fg = dkRGB(cs.color), fill = null, txt = cs.webkitTextFillColor;
-    if (txt && txt !== cs.color) fill = dkRGB(txt);
-    var grad = dkGradText(cs);
-    var bgLight = false, fgDark = false;
-    if (bg && dkLum(bg[0], bg[1], bg[2]) > DK_BG) bgLight = true;
-    if (!grad) {
-      if (fg && dkLum(fg[0], fg[1], fg[2]) < DK_FG) fgDark = true;
-      if (!fgDark && fill && dkLum(fill[0], fill[1], fill[2]) < DK_FG) fgDark = true;
-    }
-    if (!bgLight && !fgDark) return;
-    var fgCss = fgDark ? dkLight(fg || fill) : '';
-    if (bgLight) { ops.push([n, dkShade(bg), fgCss, fill ? fgCss : '']); return; }
-    if (!bg) {
-      var up = dkEffBg(n, null);
-      if (up && up.light && up.owner && up.owner !== n && up.owner !== docEl() && up.owner !== bodyEl() && DK_BOX[up.owner.tagName] === 1) {
-        ops.push([up.owner, dkShade(up.c), '', '']);
-      }
-    }
-    ops.push([n, '', fgCss, fill ? fgCss : '']);
-  }
-  function dkWrite(op) {
-    var n = op[0];
-    if (!n || !n.isConnected || !n.style) return;
-    var f = dkNote(n);
-    if (f === 7) return;
-    var st = n.style, did = 0;
-    if (op[1] && !(f & 1)) { st.setProperty('background-color', op[1], 'important'); did = 1; }
-    if (op[2] && !(f & 2)) { st.setProperty('color', op[2], 'important'); did |= 2; }
-    if (op[3] && !(f & 4)) { st.setProperty('-webkit-text-fill-color', op[3], 'important'); did |= 4; }
-    if (!did) return;
-    try { n.__jbF = f | did; } catch {}
-    if (did & 1) { var c = dkRGB(op[1]); if (c) { dkBgC.set(n, { c: c, light: false, owner: n }); dkBgN++; } }
-  }
-  function dkDrain(budget) {
-    if (!dkOn || !dkWork) return;
-    if (dkCount >= dkLim) { dkWork.length = 0; dkIdx = 0; if (dkOps) dkOps.length = 0; return; }
-    var t0 = performance.now(), ops = dkOps, n, done = 0, max = budget * 60, lim2 = budget * 2;
-    if (lim2 > 8) lim2 = 8;
-    while (dkIdx < dkWork.length && dkCount < dkLim && done < max) {
-      n = dkWork[dkIdx];
-      dkWork[dkIdx++] = null;
-      dkRead(n, ops);
-      done++;
-      if ((done & 31) === 0 && performance.now() - t0 >= lim2) break;
-    }
-    if (ops.length) {
-      for (var q = 0; q < ops.length; q++) dkWrite(ops[q]);
-      ops.length = 0;
-    }
-    if (dkIdx >= dkWork.length) { dkWork.length = 0; dkIdx = 0; }
-  }
-  function dkTick() {
-    dkRaf = 0;
-    if (!dkOn) return;
-    if (pfBusy()) { dkLater(); return; }
-    dkDrain(dkWork && (dkWork.length - dkIdx) > 300 ? 12 : (D.readyState === 'complete' ? 6 : 5));
-    if (dkOn && dkWork && dkIdx < dkWork.length && dkCount < dkLim) {
-      if (D.visibilityState === 'hidden') dkLater(); else dkKick();
-    } else if (dkTimer) { clearTimeout(dkTimer); dkTimer = 0; }
-  }
-  function dkLater() {
-    if (!dkTimer && dkOn) dkTimer = setTimeout(function () {
-      dkTimer = 0;
-      if (!dkOn || !dkWork || dkIdx >= dkWork.length) return;
-      if (pfBusy()) { dkLater(); return; }
-      dkDrain(D.readyState === 'complete' ? 6 : 5);
-      if (dkOn && dkWork && dkIdx < dkWork.length && dkCount < dkLim) { dkKick(); dkLater(); }
-    }, 32);
-  }
-  function dkKick() { if (!dkRaf && dkOn && dkWork) dkRaf = requestAnimationFrame(dkTick); }
-  function dkSweep(force) {
-    if (!dkOn) return;
-    if (!force) { if (dkWork && dkIdx < dkWork.length) dkKick(); return; }
-    dkCollect();
-    dkDrain(50);
-    dkKick();
-  }
-  function dkRestoreOne(n) {
-    var st = n.style, v;
-    try { v = n.__jbS; n.__jbF = undefined; n.__jbS = undefined; } catch { return; }
-    if (!st) return;
-    if (!v) {
-      st.removeProperty('background-color'); st.removeProperty('color'); st.removeProperty('-webkit-text-fill-color');
-      if (!st.cssText && n.hasAttribute('style')) n.removeAttribute('style');
-      return;
-    }
-    var a = v.split('\u0001');
-    if (a[0]) st.setProperty('background-color', a[0], a[1] || ''); else st.removeProperty('background-color');
-    if (a[2]) st.setProperty('color', a[2], a[3] || ''); else st.removeProperty('color');
-    if (a[4]) st.setProperty('-webkit-text-fill-color', a[4], a[5] || ''); else st.removeProperty('-webkit-text-fill-color');
-    if (!st.cssText && n.hasAttribute('style')) n.removeAttribute('style');
-  }
-  function dkRestoreAll() {
-    var root = bodyEl() || docEl();
-    if (!root) return;
-    if (root.__jbF !== undefined) dkRestoreOne(root);
-    var w, n;
-    try { w = D.createTreeWalker(root, 1, null); } catch { return; }
-    while ((n = w.nextNode())) if (n.__jbF !== undefined) dkRestoreOne(n);
-  }
-  function dkStart() {
-    if (dkOn) return;
-    dkOn = true;
-    dkBgC = new WeakMap();
-    dkSeen = new WeakSet();
-    dkSeenN = 0; dkBgN = 0;
-    dkWork = [];
-    dkOps = [];
-    dkIdx = 0;
-    dkCount = 0;
-    var dd = docEl();
-    if (dd) dd.classList.add('jb-dk');
-    if (D.readyState === 'loading') once(D, 'DOMContentLoaded', function () { dkSweep(true); });
-    else dkSweep(true);
-    once(W, 'load', function () { dkSweep(); });
-    if (dkSweepT) clearTimeout(dkSweepT);
-    dkSweepT = setTimeout(function () { dkSweepT = 0; dkSweep(); }, 1600);
-    moSync();
-  }
-  function dkStop() {
-    dkOn = false;
-    if (dkRaf) { cancelAnimationFrame(dkRaf); dkRaf = 0; }
-    if (dkTimer) { clearTimeout(dkTimer); dkTimer = 0; }
-    if (dkSweepT) { clearTimeout(dkSweepT); dkSweepT = 0; }
-    if (dkWork) dkWork.length = 0;
-    if (dkOps) dkOps.length = 0;
-    dkSeen = null; dkSeenN = 0;
-    dkIdx = 0;
-    dkCount = 0;
-    var dd2 = docEl();
-    if (dd2) dd2.classList.remove('jb-dk');
-    dkRestoreAll();
-    dkBgC = null; dkSeen = null; dkWork = null; dkOps = null;
-    dkColOn = 0; dkWalk = null; dkElems = null;
-  }
-  function darkActive() { return on('invdark') || on('dark') || (on('autodark') && adWant); }
+  function invActive() { return on('invdark') || autoIs('inv'); }
+  function eyeActive() { return on('eye') || autoIs('eye'); }
   function adNudge() {
     var rn = docEl();
     if (!rn || !on('invdark')) return;
@@ -1948,12 +1750,20 @@
       requestAnimationFrame(function () { try { rn.style.transform = ''; } catch {} });
     });
   }
-  function dkSync() {
-    var rd = docEl();
-    if (rd) rd.classList.toggle('jb-inv', on('invdark'));
-    if (on('invdark')) adNudge();
-    var want = on('dark') || (on('autodark') && adWant);
-    if (want !== dkOn) { if (want) dkStart(); else dkStop(); }
+  function invSync() {
+    var rd = docEl(), inv = invActive(), sd = (inv && cfg.skipInv !== false) ? adSiteDark() : false;
+    invSkip = (inv && sd) ? 1 : 0;
+    if (rd) {
+      if (inv && !sd) {
+        if (!fsHide) rd.classList.add('jb-inv');
+      } else {
+        rd.classList.remove('jb-inv');
+        if (!inv) invWarn = 0;
+      }
+      if (sd && on('invdark') && !invWarn && D.readyState !== 'loading') { invWarn = 1; toast('此站已是深色，已自动跳过反色'); }
+    }
+    if (inv && !sd) { adNudge(); fsSync(); }
+    else if (fsHide) fsSync();
     bgSync();
   }
   if (D.readyState === 'loading') {
@@ -1961,12 +1771,14 @@
     once(W, 'load', adNudge);
   } else adNudge();
   once(W, 'pageshow', adNudge);
+  D.addEventListener('fullscreenchange', fsSync, true);
+  D.addEventListener('webkitfullscreenchange', fsSync, true);
 
   var EB_SEL = 'html,body,div,section,article,main,aside,header,footer,nav,ul,ol,li,table,thead,tbody,tfoot,tr,dl,dt,dd,blockquote,pre,form,fieldset,legend,figure,figcaption,details,summary,p,h1,h2,h3,h4,h5,h6,h7,h8,h9,button,input,textarea,select';
   var EB_TAG = tagMap(EB_SEL);
   var EB_SKIP = '#jxb-ov,#jxb-menu,#jxb-eye-pop,#jxb-eye-mix,#jxb-bar,#jxb-toast,#jxb-tm-pop,#jxb-mt-pv';
   var EB_LUM = 236, EB_K = .6;
-  var ebOn = false, ebMap = null, ebPend = [], ebT = 0, ebTick = 0;
+  var ebOn = false, ebMap = null, ebPend = [], ebT = 0, ebTick = 0, ebRaf = 0, ebGate = 0, ebGen = 0;
   var ebTintC = Object.create(null), ebTintKey = '';
   function ebTint(c) {
     var key = cfg.eyeBgColor;
@@ -1994,39 +1806,70 @@
     var cs;
     try { cs = getComputedStyle(n); } catch { return; }
     var c = dkRGB(cs.backgroundColor);
-    if (!c) return;
+    if (!c) {
+      if (n === docEl()) c = [255, 255, 255];
+      else if (n === bodyEl()) {
+        var hc = null;
+        try { hc = dkRGB(getComputedStyle(docEl()).backgroundColor); } catch {}
+        if (!hc || dkLum(hc[0], hc[1], hc[2]) >= EB_LUM) c = [255, 255, 255]; else return;
+      } else {
+        var rt = n.__jbEbt || 0;
+        if (rt < 4 && D.readyState !== 'complete') { n.__jbEbt = rt + 1; ebPend.push(n); }
+        return;
+      }
+    }
     if (dkLum(c[0], c[1], c[2]) < EB_LUM) return;
+    if (ebGate && !(c[0] === 255 && c[1] === 255 && c[2] === 255)) return;
     ebPaint(n, c);
   }
   function ebScan() {
     if (!ebOn) return;
-    var list, idx = 0, total;
-    try { list = D.querySelectorAll(EB_SEL); } catch { return; }
-    total = list.length < 8000 ? list.length : 8000;
+    var gen = ++ebGen, rounds = 0, list = null, idx = 0, total = 0;
+    function query() {
+      try { list = D.querySelectorAll(EB_SEL); } catch { list = null; }
+      idx = 0;
+      total = list ? Math.min(list.length, 3000) : 0;
+    }
+    query();
     (function step() {
-      if (!ebOn) return;
-      if (pfBusy()) { pfWait(function () { idle(step); }); return; }
-      var end = performance.now() + 5;
+      if (!ebOn || gen !== ebGen) return;
+      if (pfBusy()) { pfWait(function () { raf(step); }); return; }
+      ebGate = cssReady() ? 0 : 1;
+      var end = performance.now() + 4;
       while (idx < total) {
         ebOne(list[idx++]);
         if ((idx & 15) === 0 && performance.now() > end) break;
       }
-      if (ebOn && idx < total) idle(step);
+      if (idx < total) { raf(step); return; }
+      if (D.readyState === 'loading' && ++rounds < 10) { query(); setTimeout(function () { raf(step); }, 110); }
     })();
+  }
+  function ebSoon() {
+    if (ebT || ebRaf) return;
+    if (D.readyState === 'complete') { ebT = setTimeout(ebBatch, 60); return; }
+    ebRaf = raf(function () { ebRaf = 0; ebBatch(); });
   }
   function ebBatch() {
     ebT = 0;
     if (!ebOn) { ebPend.length = 0; return; }
     if (pfBusy()) { ebT = pfWait(ebBatch); return; }
-    var arr = ebPend.splice(0, 240);
-    for (var q = 0; q < arr.length; q++) ebOne(arr[q]);
+    ebGate = cssReady() ? 0 : 1;
+    var arr = ebPend.splice(0, 300), q = 0, end = performance.now() + (D.readyState === 'loading' ? 5 : 10);
+    for (; q < arr.length; q++) {
+      ebOne(arr[q]);
+      if ((q & 7) === 7 && performance.now() > end) break;
+    }
+    if (q < arr.length) ebPend = arr.slice(q).concat(ebPend);
     if (++ebTick >= 20) {
       ebTick = 0;
       ebMap.forEach(function (v, n) { if (!n || !n.isConnected) ebMap.delete(n); });
     }
-    if (ebPend.length) ebT = setTimeout(ebBatch, 90);
+    if (ebPend.length) ebSoon();
   }
-  function ebQueue() { if (!ebT) ebT = setTimeout(ebBatch, 90); }
+  function ebQueue() {
+    if (!pfBusy() && ebPend.length <= 300) { ebBatch(); return; }
+    ebSoon();
+  }
   function ebRetint() {
     if (!ebOn || !ebMap) return;
     ebMap.forEach(function (c, n) {
@@ -2056,29 +1899,43 @@
     ebMap = new Map();
     ebOne(docEl());
     ebOne(bodyEl());
-    if (D.readyState === 'loading') { idle(ebScan); once(D, 'DOMContentLoaded', ebScan); }
-    else idle(ebScan);
+    ebScan();
+    if (D.readyState === 'loading') once(D, 'DOMContentLoaded', ebScan);
+    else once(W, 'load', ebScan);
     moSync();
   }
   function ebStop() {
     if (!ebOn) return;
     ebOn = false;
     if (ebT) { clearTimeout(ebT); ebT = 0; }
+    if (ebRaf) { cancelAnimationFrame(ebRaf); ebRaf = 0; }
     ebPend.length = 0;
     ebRestoreAll();
     ebMap = null;
     moSync();
   }
-  function ebSync() { if (on('eyebg')) ebStart(); else ebStop(); }
+  function ebActive() { return on('eyebg') || autoIs('eb'); }
+  function ebSync() {
+    if (!ebActive() || !docEl() || !(bodyEl() || adKnown === 1) || invActive() || (cfg.skipEb !== false && adSiteDark())) { ebStop(); return; }
+    ebStart();
+  }
   function visSync() {
-    if (on('eyebg')) {
-      if (dkOn) dkStop();
+    var rdy = !!bodyEl() || adKnown === 1;
+    var inv = invActive(), eb = !inv && ebActive() && rdy && !!docEl() && !(cfg.skipEb !== false && adSiteDark()), bgr = !inv && !eb && bgActive() && rdy && !!docEl() && !(cfg.skipBg !== false && adSiteDark());
+    if (!eb && ebOn) ebStop();
+    if (!bgr && bgOn) bgStop();
+    if (eb) {
       if (!ebOn) ebStart();
-    } else {
-      if (ebOn) ebStop();
-      dkSync();
+      else { ebOne(docEl()); ebOne(bodyEl()); }
+      var rd = docEl();
+      if (rd) rd.classList.remove('jb-inv');
+      invSkip = 1;
+    } else invSync();
+    if (bgr) {
+      if (!bgOn) bgStart();
+      else if (bodyEl()) bgRoot();
     }
-    bgSync();
+    applyCss();
   }
 
   var lazySet = null;
@@ -2160,36 +2017,39 @@
 
   function pushTree(pend, n, tagm) {
     if (tagm[n.tagName]) pend.push(n);
-    var ch = n.children, len = ch.length < 6 ? ch.length : 6;
-    for (var c = 0; c < len; c++) if (tagm[ch[c].tagName]) pend.push(ch[c]);
+    var ch = n.children, len = ch.length < 10 ? ch.length : 10, c, e, g, d, dl;
+    for (c = 0; c < len; c++) {
+      e = ch[c];
+      if (tagm[e.tagName]) pend.push(e);
+      d = e.children; dl = d.length < 8 ? d.length : 8;
+      for (g = 0; g < dl; g++) if (tagm[d[g].tagName]) pend.push(d[g]);
+    }
   }
   function pushTree2(n, tgA, pa, tgB, pb) {
     var t = n.tagName;
     if (tgA[t]) pa.push(n);
     if (tgB[t]) pb.push(n);
-    var ch = n.children, len = ch.length < 6 ? ch.length : 6, c, e;
+    var ch = n.children, len = ch.length < 10 ? ch.length : 10, c, e, g, d, dl;
     for (c = 0; c < len; c++) {
       e = ch[c]; t = e.tagName;
       if (tgA[t]) pa.push(e);
       if (tgB[t]) pb.push(e);
+      d = e.children; dl = d.length < 8 ? d.length : 8;
+      for (g = 0; g < dl; g++) {
+        t = d[g].tagName;
+        if (tgA[t]) pa.push(d[g]);
+        if (tgB[t]) pb.push(d[g]);
+      }
     }
-  }
-  function dkScopeLite(root) {
-    if (!dkOn || !root) return;
-    if (DK_SKIP_TAG[root.tagName]) return;
-    dkPush(root);
-    if (DK_BOX[root.tagName]) dkPush(root);
-    var ch = root.children, len = ch.length < 6 ? ch.length : 6;
-    for (var c = 0; c < len; c++) if (DK_BOX[ch[c].tagName]) dkPush(ch[c]);
   }
   function onMuts(list) {
     if (!list || !list.length) return;
     if (D.visibilityState === 'hidden') return;
     var loading = D.readyState === 'loading';
-    var doBg = on('bg') && bgOn, doLz = on('lazy') && !!lazySet, doDk = dkOn, doF = fWant() && !loading;
+    var doBg = on('bg') && bgOn, doLz = on('lazy') && !!lazySet, doF = fWant() && !loading;
     var doNs = nsOn, doFd = fadeOn, doEb = ebOn, fFresh = fWant();
     var fBud = fFresh ? (loading ? 96 : 120) : 0;
-    if (!doBg && !doLz && !doDk && !doF && !doNs && !doFd && !doEb && !fFresh) return;
+    if (!doBg && !doLz && !doF && !doNs && !doFd && !doEb && !fFresh) return;
     for (var a = 0; a < list.length; a++) {
       var added = list[a].addedNodes;
       if (!added || !added.length) continue;
@@ -2203,13 +2063,9 @@
         if (vhZ > 0 && n.nodeType === 1) vhQueue(n);
         if (fFresh && fBud > 0 && n.nodeType === 1) fBud -= fMarkNear(n, fBud);
         if (doF && n.nodeType === 1) fQueue(n);
-        else if (doF && n.nodeType === 3 && /\S/.test(n.nodeValue || '')) {
+        else if (doF && n.nodeType === 3 && F_SP.test(n.nodeValue || '')) {
           var tp = n.parentNode;
           if (tp && tp.nodeType === 1 && !tp.hasAttribute('data-jxb-tx') && !tp.hasAttribute('data-jxb-ic')) fQueue(tp, 1);
-        }
-        if (doDk) {
-          if (n.nodeType === 3) { var pn = n.parentNode; if (pn && pn.nodeType === 1) dkPush(pn); }
-          else if (n.nodeType === 1) { if (loading) dkScopeLite(n); else dkScope(n); }
         }
         if (n.nodeType !== 1) continue;
         if (doNs) {
@@ -2233,7 +2089,6 @@
     if (doBg && bgPend.length) bgQueue();
     if (ebPend.length > 400) ebPend.splice(0, ebPend.length - 400);
     if (doEb && ebPend.length) ebQueue();
-    if (doDk) dkKick();
   }
   var moPend = null, moRaf = 0, moTml = 0;
   function flushMo() {
@@ -2251,7 +2106,7 @@
     if (!moRaf) { moRaf = requestAnimationFrame(flushMo); moTml = setTimeout(flushMo, 250); }
   }
   function moSync() {
-    var need = !!bgOn || !!lazySet || dkOn || ebOn || fWant() || nsOn || fadeOn;
+    var need = !!bgOn || !!lazySet || ebOn || fWant() || nsOn || fadeOn;
     if (need) {
       var moTarget = docEl();
       if (!MO) { try { MO = new MutationObserver(moCb); } catch { return; } }
@@ -2269,7 +2124,6 @@
       moSync();
       adWake();
       if (fWant()) { if (fPend.length || fDefer.length) fFlush(); fSweep(false, 8, 0); }
-      if (dkOn) { dkKick(); dkSweep(); }
     }
   }, { passive: true });
 
@@ -2514,7 +2368,7 @@
     nvOrig = null;
   }
   function nvSync() { if (on('novibrate')) nvStart(); else nvStop(); }
-  var nrOn = false, nrY = 0, nrTS = null, nrMV = null;
+  var nrOn = false, nrY = 0, nrTS = null, nrMV = null, nrArm = 0;
   function nrScrolled(el) {
     var sc = D.scrollingElement || docEl();
     if (sc && sc.scrollTop > 0) return true;
@@ -2531,16 +2385,19 @@
     nrTS = function (e) {
       var t = e.touches && e.touches[0];
       nrY = t ? t.clientY : 0;
+      nrArm = 0;
+      if (!t || !e.touches || e.touches.length !== 1) return;
+      var sc = D.scrollingElement || docEl();
+      if (!sc || sc.scrollHeight <= sc.clientHeight + 4) return;
+      if (sc.scrollTop > 0 || nrScrolled(e.target)) return;
+      nrArm = 1;
     };
     nrMV = function (e) {
-      if (!nrOn || !e.cancelable) return;
+      if (!nrOn || !nrArm || !e.cancelable) return;
       var ts = e.touches;
-      if (!ts || ts.length !== 1) return;
-      var sc = D.scrollingElement || docEl();
-      if (!sc) return;
-      if (sc.scrollHeight <= sc.clientHeight + 4) return;
+      if (!ts || ts.length !== 1) { nrArm = 0; return; }
       if (ts[0].clientY - nrY <= 0) return;
-      if (nrScrolled(e.target)) return;
+      nrArm = 0;
       e.preventDefault();
       if (e.stopPropagation) e.stopPropagation();
     };
@@ -2607,8 +2464,8 @@
     if (nsOn) return;
     nsOn = true;
     nsSet = new Set();
-    spellScan(D);
     if (D.readyState === 'loading') once(D, 'DOMContentLoaded', spellRescan);
+    else idle(function () { if (nsOn) spellScan(D); });
   }
   function spellStop() {
     if (!nsOn) return;
@@ -2720,7 +2577,7 @@
   }
   function fadeSync() { if (on('imgfade')) fadeStart(); else fadeStop(); }
 
-  var adTimer = 0, adMq = null, adMqFn = null;
+  var adTimer = 0, adMq = null, adMqFn = null, adHook = 0, adMo = null;
   function adTimeOn() {
     var now = new Date(), cur = now.getHours() * 60 + now.getMinutes();
     var st = toMin(cfg.autoDarkStart, 1140), en = toMin(cfg.autoDarkEnd, 420);
@@ -2730,28 +2587,139 @@
     }
     return false;
   }
-  var adSiteDarkC = null;
-  function adSiteDark() {
-    if (dkOn) return adSiteDarkC === true;
+  var adSiteDarkC = null, adKnown = 0, adProC = null, adProT = 0, adMemoV = -1, AD_DARK_LUM = 120, AD_PROM_MS = 250, AD_MEMO_TTL = 43200000, AD_MEMO_MAX = 16;
+  var AD_RGBA = /rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?/;
+  function adForget() { adSiteDarkC = null; adKnown = 0; adProC = null; }
+  function adSt() {
+    try { if (W.localStorage) return W.localStorage; } catch {}
+    try { if (W.sessionStorage) return W.sessionStorage; } catch {}
+    return null;
+  }
+  function adKey() {
+    var h = '', p = '/';
+    try { h = location.hostname || ''; p = location.pathname || '/'; } catch {}
+    if (p.length > 48) p = p.slice(0, 48);
+    return h + '|' + p;
+  }
+  function adMemoRead(k) {
+    var s = adSt(), raw, o, q;
+    if (!s || !k) return null;
+    try { raw = s.getItem('jxb-sd-v1'); } catch { return null; }
+    if (!raw) return null;
+    try { o = JSON.parse(raw); } catch { return null; }
+    if (!o || !o.k || !o.k.length) return null;
+    for (q = 0; q < o.k.length; q++) {
+      if (o.k[q] && o.k[q].k === k) return (Date.now() - (o.k[q].t || 0) > AD_MEMO_TTL) ? null : o.k[q].v === 1;
+    }
+    return null;
+  }
+  function adMemoSave(k, v) {
+    var s = adSt(), raw, o, arr = [], q, hit = 0;
+    if (!s || !k) return;
+    try { raw = s.getItem('jxb-sd-v1'); } catch {}
+    if (raw) { try { o = JSON.parse(raw); if (o && o.k) arr = o.k; } catch {} }
+    for (q = 0; q < arr.length; q++) {
+      if (arr[q] && arr[q].k === k) { arr[q].v = v ? 1 : 0; arr[q].t = Date.now(); hit = 1; }
+    }
+    if (!hit) arr.push({ k: k, v: v ? 1 : 0, t: Date.now() });
+    arr.sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
+    if (arr.length > AD_MEMO_MAX) arr.length = AD_MEMO_MAX;
+    try { s.setItem('jxb-sd-v1', JSON.stringify({ k: arr })); } catch {}
+  }
+  function adSetDark(v) {
+    adSiteDarkC = v;
+    adKnown = 1;
+    adProC = null;
+    var key = adKey();
+    if (adMemoV !== (v ? 1 : 0)) { adMemoV = v ? 1 : 0; adMemoSave(key, v); }
+  }
+  function adBgLum(cs) {
+    if (!cs) return -1;
+    var m = AD_RGBA.exec(cs.backgroundColor || '');
+    if (!m) return -1;
+    if (m[4] !== undefined && parseFloat(m[4]) < .2) return -1;
+    return (+m[1]) * .299 + (+m[2]) * .587 + (+m[3]) * .114;
+  }
+  function adSettle() {
+    if (!bodyEl()) return false;
+    if (D.readyState !== 'loading') return true;
     try {
-      var t = mountEl(), r = docEl(), m;
-      if (!t) return false;
-      m = /rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?/i.exec(getComputedStyle(t).backgroundColor || '');
-      if (m && (m[4] === undefined || parseFloat(m[4]) >= .2) && ((+m[1]) * .299 + (+m[2]) * .587 + (+m[3]) * .114) < 80) { adSiteDarkC = true; return true; }
-      if (r) {
-        m = /rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?/i.exec(getComputedStyle(r).backgroundColor || '');
-        if (m && (m[4] === undefined || parseFloat(m[4]) >= .2) && ((+m[1]) * .299 + (+m[2]) * .587 + (+m[3]) * .114) < 80) { adSiteDarkC = true; return true; }
-        var sc = getComputedStyle(r).colorScheme || '';
-        if (sc.indexOf('dark') !== -1 && sc.indexOf('light') === -1) { adSiteDarkC = true; return true; }
+      var ls = D.querySelectorAll('link[rel~="stylesheet"]'), q;
+      for (q = 0; q < ls.length && q < 8; q++) if (!ls[q].sheet) return false;
+    } catch {}
+    return true;
+  }
+  function adSiteDark(f) {
+    if (!f && adSiteDarkC !== null) return adSiteDarkC === true;
+    if (!f) {
+      var mv = adMemoRead(adKey());
+      if (mv !== null) { adSiteDarkC = mv; adKnown = 1; return mv; }
+      var t = performance.now ? performance.now() : Date.now();
+      if (adProC !== null && t - adProT < AD_PROM_MS) return adProC;
+    }
+    if (adMetaDark()) { adSetDark(true); return true; }
+    try {
+      var b = bodyEl(), r = docEl(), cs, l, out = 0;
+      if (b) {
+        l = adBgLum(getComputedStyle(b));
+        if (l >= 0) { if (l < AD_DARK_LUM) { adSetDark(true); return true; } out = 1; }
       }
-      adSiteDarkC = false;
-      return false;
-    } catch { adSiteDarkC = false; return false; }
+      if (r && !r.classList.contains('jb-inv') && r.__jbEb === undefined && !(bgSet && bgSet.has(r))) {
+        cs = getComputedStyle(r);
+        if (!out) {
+          l = adBgLum(cs);
+          if (l >= 0) { if (l < AD_DARK_LUM) { adSetDark(true); return true; } out = 1; }
+        }
+        var sc = cs.colorScheme || '';
+        if (sc.indexOf('dark') !== -1 && sc.indexOf('light') === -1) { adSetDark(true); return true; }
+      }
+      if (out || adSettle()) { adSetDark(false); return false; }
+    } catch { adSetDark(false); return false; }
+    adProC = false; adProT = t;
+    return false;
+  }
+  var adMetaC = -1;
+  function adMetaDark() {
+    if (adMetaC === 1) return true;
+    adMetaC = 0;
+    try {
+      var ml = D.querySelectorAll('meta[name="color-scheme"],meta[name="supported-color-schemes"]'), q, cv;
+      for (q = 0; q < ml.length; q++) {
+        cv = String(ml[q].getAttribute('content') || '').toLowerCase();
+        if (cv.indexOf('dark') !== -1 && cv.indexOf('light') === -1) { adMetaC = 1; break; }
+      }
+    } catch {}
+    return adMetaC === 1;
   }
   var adWant = false;
-  function adApply() {
-    adWant = on('autodark') && adTimeOn() && !adSiteDark();
-    dkSync();
+  function adHookup() {
+    if (adHook || D.readyState !== 'loading' || !docEl()) return;
+    adHook = 1;
+    once(D, 'DOMContentLoaded', adDone);
+    once(W, 'load', adDone);
+    try {
+      adMo = new MutationObserver(function () {
+        if (!bodyEl()) return;
+        adDone();
+      });
+      adMo.observe(docEl(), { childList: true, subtree: true });
+    } catch { adMo = null; }
+  }
+  function adDone() {
+    if (adMo) { try { adMo.disconnect(); } catch {} adMo = null; }
+    adForget();
+    if (on('autodark')) adApply(1);
+    else visSync();
+  }
+  function adApply(f) {
+    var was = adWant;
+    adWant = on('autodark') && adTimeOn();
+    adForget();
+    if (adWant && skipOf(autoPick())) adSiteDark(f ? 1 : 0);
+    visSync();
+    if (!on('autodark') || adWant === was || D.readyState === 'loading') return;
+    if (adWant) toast(autoSkip() ? '此站已是深色，自动模式已跳过' : '自动模式：已启用「' + autoName() + '」');
+    else toast('已退出自动模式，恢复原样');
   }
   function adDelay() {
     var now = new Date(), cur = now.getHours() * 60 + now.getMinutes(), sec = now.getSeconds();
@@ -2773,6 +2741,7 @@
     if (on('autodark')) {
       adApply();
       adSchedule();
+      adHookup();
       if (!adMq) {
         try {
           adMq = W.matchMedia('(prefers-color-scheme: dark)');
@@ -2783,6 +2752,7 @@
       }
     } else {
       if (adTimer) { clearTimeout(adTimer); adTimer = 0; }
+      if (adMo) { try { adMo.disconnect(); } catch {} adMo = null; }
       if (adMq && adMqFn) {
         if (adMq.removeEventListener) adMq.removeEventListener('change', adMqFn);
         else if (adMq.removeListener) adMq.removeListener(adMqFn);
@@ -2791,7 +2761,11 @@
       adApply();
     }
   }
-  function adWake() { if (on('autodark')) { adApply(); adSchedule(); } }
+  function adWake() {
+    adForget();
+    if (on('autodark')) { adApply(); adSchedule(); }
+    else visSync();
+  }
 
   var ACCEL = (function () {
     var P = 'accel_', C = Object.create(null);
@@ -3114,6 +3088,11 @@
     setTimeout(function () { try { W.location.reload(); } catch { rePending = false; } }, 1000);
     setTimeout(function () { rePending = false; }, 2200);
   }
+  function skipTip(kk) {
+    if (kk !== 'bg' && kk !== 'eyebg') return '';
+    if (!on(kk) || (kk === 'bg' ? cfg.skipBg === false : cfg.skipEb === false) || !adSiteDark()) return '';
+    return '此站已是深色，已自动跳过「' + F[kk].n + '」';
+  }
   function syncOne(kk) {
     try {
       if (CSS_SET[kk] === 1) applyCss();
@@ -3122,8 +3101,8 @@
         moSync();
       }
       if (kk === 'mactype') mtVars();
-      if (kk === 'bg') { dkSync(); moSync(); }
-      else if (kk === 'dark' || kk === 'invdark') { dkSync(); moSync(); }
+      if (kk === 'bg') { invSync(); moSync(); }
+      else if (kk === 'invdark') { adForget(); invSync(); moSync(); }
       else if (kk === 'lazy') { lazySync(); moSync(); }
       else if (kk === 'bar') barSync();
       else if (kk === 'accel') accelSync();
@@ -3408,6 +3387,13 @@
     + '.jb-ecb:hover{transform:scale(1.2);box-shadow:0 0 0 1px var(--jbm-a1),0 0 0 4px var(--jbm-focus)}'
     + '.jb-ecb:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.5)}'
     + '.jb-ecb:disabled:hover{transform:none;box-shadow:0 0 0 1px var(--jbm-bd),0 1px 3px var(--jbm-sh)}'
+    + '.jb-sk{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;margin-left:3px;padding:1px 7px;border-radius:99px;'
+    + 'border:1px solid var(--jbm-bd);background:var(--jbm-card);color:var(--jbm-tx2);font-size:10px;line-height:16px;'
+    + 'cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s}'
+    + '.jb-sk:hover{border-color:var(--jbm-a1);background:var(--jbm-hov)}'
+    + '.jb-sk i{font-style:normal;font-size:11px;line-height:1;color:var(--jbm-gt);opacity:.62}'
+    + '.jb-sk.on{border-color:var(--jbm-a2);background:var(--jbm-soft);color:var(--jbm-nmh);font-weight:700!important}'
+    + '.jb-sk.on i{font-size:12px;color:var(--jbm-acc);opacity:1}'
     + '.jb-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid var(--jbm-bd)}'
     + '.jb-tb{flex:1 1 118px;padding:8px 10px;border-radius:9px;border:1px solid var(--jbm-bd);background:var(--jbm-card);'
     + 'color:var(--jbm-nmh);font-size:12px;cursor:pointer;transition:transform .12s}'
@@ -3431,6 +3417,10 @@
     + '.jb-ths{flex:0 0 auto;width:26px;height:15px;border-radius:5px;box-shadow:inset 0 0 0 1px rgba(128,128,128,.28)}'
     + '.jb-thc.on{border-color:var(--jbm-a2);background:var(--jbm-soft)}'
     + '.jb-thc.on::after{content:"✓";position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--jbm-acc);font-weight:700}'
+    + '.jb-ac{border-color:var(--jbm-bd)}'
+    + '.jb-mk{margin-left:3px;font-size:11px;line-height:1;letter-spacing:0;color:var(--jbm-gt);opacity:.62}'
+    + '.jb-ac.on{border-color:var(--jbm-a2);background:var(--jbm-soft);color:var(--jbm-nmh);font-weight:700!important}'
+    + '.jb-ac.on .jb-mk{font-size:13px;color:var(--jbm-acc);opacity:1;font-weight:700!important}'
     + '.jb-ta{width:100%;height:96px;margin-top:8px;padding:8px 9px;border-radius:10px;border:1px solid var(--jbm-bd);'
     + 'background:var(--jbm-card);color:var(--jbm-tx);font-size:11px;line-height:1.5;resize:vertical;outline:0;box-sizing:border-box;'
     + 'font-family:Consolas,Menlo,monospace;transition:border-color .12s,box-shadow .12s}'
@@ -3452,7 +3442,7 @@
     + '@media(prefers-reduced-motion:reduce){#jxb-ov,#jxb-menu,.jb-acc.open,.jb-pnl.open,#jxb-eye-pop,#jxb-eye-mix{animation:none!important}}';
 
   var PRESETS = [
-    { n: '阅读增强', i: '📖', on: ['gdt', 'wb', 'font', 'round', 'tbl', 'lazy', 'smooth'] },
+    { n: '阅读增强', i: '📖', on: ['gdt', 'wb', 'font', 'round', 'lazy', 'smooth'] },
     { n: '夜间护眼', i: '🌙', on: ['gdt', 'wb', 'eye', 'round', 'lazy'] },
     { n: '极简无扰', i: '🧹', on: ['gdt', 'unlock', 'noanim'] },
     { n: '看图漫画', i: '🖼', on: ['gdt', 'round', 'lazy', 'hover'] },
@@ -4736,7 +4726,34 @@
     var c = el('input'); c.type = 'checkbox'; c.id = 'jb-i-sys'; c.checked = cfg.autoDarkFollowSystem !== false;
     var grp = el('div', 'jb-tgrp');
     grp.append(t1.btn, el('span', 'jb-tsep', '→'), t2.btn);
-    p.append(mkRow('时段（起 → 止）', grp), mkRow('跟随系统深色', c));
+    var chips = el('div', 'jb-chips'), chipEls = [], q;
+    function pickChip(k) {
+      for (var n = 0; n < chipEls.length; n++) {
+        var e = chipEls[n], sel = e.dataset.tk === k, mk = e.querySelector('.jb-mk');
+        e.classList.toggle('on', sel);
+        if (mk) mk.textContent = sel ? '✓' : '✗';
+      }
+    }
+    for (q = 0; q < AUTO_OPT.length; q++) {
+      (function (o) {
+        var sel = autoPick() === o[0];
+        var b = el('button', 'jb-chip jb-ac' + (sel ? ' on' : ''), o[1]);
+        b.type = 'button';
+        b.dataset.tk = o[0];
+        b.appendChild(el('span', 'jb-mk', sel ? '✓' : '✗'));
+        b.addEventListener('click', function () {
+          cfg.autoTarget = o[0];
+          pickChip(o[0]);
+          save();
+          flush();
+          adApply();
+          toast('自动模式：到点将启用「' + o[1] + '」');
+        });
+        chipEls.push(b);
+        chips.appendChild(b);
+      })(AUTO_OPT[q]);
+    }
+    p.append(el('div', 'jb-pt', '到点自动启用'), chips, mkRow('时段（起 → 止）', grp), mkRow('跟随系统深色主题', c));
     var acts = el('div', 'jb-btns');
     var sv = el('button', 'jb-save', '保存并生效');
     sv.type = 'button';
@@ -4755,11 +4772,11 @@
       adApply();
       adSchedule();
       if (needOn) { enableKey('autodark', '并已收起设置'); return; }
-      toast('自动深色时间已保存');
+      toast('自动模式设置已保存');
     });
     acts.appendChild(sv);
     p.appendChild(acts);
-    p.appendChild(el('div', 'jb-note', '点时间可直接改；支持跨天（如 22:00 → 07:00），保存后立即按新时段判定'));
+    p.appendChild(el('div', 'jb-note', '默认自动反色模式；是否在站点自带深色主题时跳过，由该模式行上的「暗站跳过」单独决定（默认开）。点时间可直接改，支持跨天（如 22:00 → 07:00），保存后立即按新时段判定'));
     return p;
   }
 
@@ -4836,6 +4853,8 @@
       global: cfg.global, pages: cfg.pages, eyeColor: cfg.eyeColor, eyeBgColor: cfg.eyeBgColor, eyeAlpha: cfg.eyeAlpha,
       menuTheme: cfg.menuTheme,
       autoDarkStart: cfg.autoDarkStart, autoDarkEnd: cfg.autoDarkEnd, autoDarkFollowSystem: cfg.autoDarkFollowSystem,
+      autoTarget: cfg.autoTarget,
+      skipInv: cfg.skipInv, skipEb: cfg.skipEb, skipBg: cfg.skipBg,
       mtFont: cfg.mtFont, mtRewrite: cfg.mtRewrite, mtSmooth: cfg.mtSmooth, mtStroke: cfg.mtStroke,
       mtShadow: cfg.mtShadow, mtShadowColor: cfg.mtShadowColor, mtFonts: mtFonts(),
       mtDeep: cfg.mtDeep, formFx: cfg.formFx, mtLiga: cfg.mtLiga, mtPalt: cfg.mtPalt, mtEx: cfg.mtEx,
@@ -4919,6 +4938,10 @@
     if (typeof obj.autoDarkStart === 'string') cfg.autoDarkStart = normHM(obj.autoDarkStart, cfg.autoDarkStart);
     if (typeof obj.autoDarkEnd === 'string') cfg.autoDarkEnd = normHM(obj.autoDarkEnd, cfg.autoDarkEnd);
     if (typeof obj.autoDarkFollowSystem === 'boolean') cfg.autoDarkFollowSystem = obj.autoDarkFollowSystem;
+    if (typeof obj.autoTarget === 'string' && AUTO_T[obj.autoTarget] === 1) cfg.autoTarget = obj.autoTarget;
+    if (typeof obj.skipInv === 'boolean') cfg.skipInv = obj.skipInv;
+    if (typeof obj.skipEb === 'boolean') cfg.skipEb = obj.skipEb;
+    if (typeof obj.skipBg === 'boolean') cfg.skipBg = obj.skipBg;
     if (typeof obj.mtFont === 'string') cfg.mtFont = mtSanName(obj.mtFont);
     if (typeof obj.mtRewrite === 'boolean') cfg.mtRewrite = obj.mtRewrite;
     if (typeof obj.mtSmooth === 'boolean') cfg.mtSmooth = obj.mtSmooth;
@@ -5053,10 +5076,29 @@
     var ecb = t.closest('.jb-ecb');
     if (ecb) { e.stopPropagation(); if (ecb.disabled) return; eyePicker(ecb, ecb.dataset.ck || 'eyeColor'); return; }
 
+    var skb = t.closest('.jb-sk');
+    if (skb) {
+      e.stopPropagation();
+      var skc = skb.dataset.sk;
+      if (!skc) return;
+      var skOn = cfg[skc] = cfg[skc] === false;
+      save();
+      flush();
+      skb.classList.toggle('on', skOn);
+      var skI = skb.querySelector('i');
+      if (skI) skI.textContent = skOn ? '✓' : '✗';
+      var skN = F[skb.dataset.kn] ? F[skb.dataset.kn].n : '该模式';
+      adForget();
+      syncAll();
+      updateRows();
+      toast('「' + skN + '」站点已自带深色主题时：' + (skOn ? '自动跳过' : '不再跳过'));
+      return;
+    }
+
     var nmx = t.closest('[data-mix]');
     if (nmx) {
       e.stopPropagation();
-      if (!on('eye') || !cMaster) { toast('先开启「护眼模式」才能调节浓度'); return; }
+      if (!eyeActive() || !cMaster) { toast('先开启「护眼模式」才能调节浓度'); return; }
       eyeMix();
       return;
     }
@@ -5097,10 +5139,11 @@
         if (!cur && vis) visClosePg(key, closedVis);
         flush();
       }
-      var nowOn = on(key);
+      var nowOn = on(key), sk = nowOn ? skipTip(key) : '';
       if (closed.length) toast('已自动关闭「' + closed.join(' / ') + '」：滚动条相关功能互斥');
       else if (closedVis.length) toast('已自动关闭「' + closedVis.join(' / ') + '」：视觉模式只能同时开一个');
       else if (closedMt.length) toast('已自动关闭「' + closedMt.join(' / ') + '」：与「' + F[key].n + '」互斥，只能开一个');
+      else if (sk) toast(sk);
       if (vis) syncAll(); else syncOne(key);
       if (nowOn && !prevOn && key === 'norefresh' && PTR_SHELL) {
         toast('已开启。但该浏览器的下拉刷新在 App 外壳里实现，网页脚本未必拦得住；若仍会刷新，请到浏览器设置里关掉，或换 Chrome/Edge 验证');
@@ -5189,8 +5232,9 @@
     flush();
     var t = tail || '并应用所选颜色';
     var mtTip = closedMt.length ? '；同时关闭「' + closedMt.join(' / ') + '」（与「' + F[fk].n + '」互斥）' : '';
+    var sk = skipTip(fk);
     if (closed.length) toast('已开启「' + F[fk].n + '」' + t + '；同时关闭「' + closed.join(' / ') + '」：视觉模式只能同时开一个');
-    else toast('已开启「' + F[fk].n + '」' + t + mtTip);
+    else toast('已开启「' + F[fk].n + '」' + t + mtTip + (sk ? '；' + sk : ''));
   }
   function setEye(ck, color, now) {
     if (ck !== 'eyeColor' && ck !== 'eyeBgColor') ck = 'eyeColor';
@@ -5331,7 +5375,7 @@
   }
   function renderGrid() {
     if (!gridBox) return;
-    var ov = pageOv(), gi, q, key, ft, row, nm, dot, sw, gT, pT, pv, cb, ks, ck, vis, picked = 0;
+    var ov = pageOv(), gi, q, key, ft, row, nm, dot, sw, gT, pT, pv, cb, ks, ck, vis, sk, picked = 0;
     var parts = txParts(), nameMode = false, gHit = false, q2;
     if (parts.length) {
       for (gi = 0; gi < GROUPS.length && !nameMode; gi++) {
@@ -5381,6 +5425,17 @@
           cb.disabled = !(on(key) && cMaster);
           nm.appendChild(cb);
         }
+        if (key === 'invdark' || key === 'eyebg' || key === 'bg') {
+          var skc = key === 'invdark' ? 'skipInv' : (key === 'eyebg' ? 'skipEb' : 'skipBg');
+          var skOn = cfg[skc] !== false;
+          sk = el('button', 'jb-sk' + (skOn ? ' on' : ''), '暗站跳过');
+          sk.type = 'button';
+          sk.dataset.sk = skc;
+          sk.dataset.kn = key;
+          sk.appendChild(el('i', null, skOn ? '✓' : '✗'));
+          sk.title = '站点已自带深色主题时，自动跳过「' + ft.n + '」（默认开，点一下切换）';
+          nm.appendChild(sk);
+        } else sk = null;
         row.appendChild(nm);
 
         sw = el('div', 'jb-sw');
@@ -5589,6 +5644,8 @@
   function boot() {
     var mark = docEl();
     if (mark && !mark.hasAttribute('data-jxb-wb')) { try { mark.setAttribute('data-jxb-wb', ''); } catch {} }
+    if (on('autodark')) adWant = adTimeOn();
+    adHookup();
     applyTheme();
     eyeVar();
     applyCss();
@@ -5611,12 +5668,13 @@
       setTimeout(function () { fFirstSweep(12); }, 3000);
     } else {
       fFirstSweep(14);
-      if (dkOn) dkCollect();
     }
     try {
       if (mark) {
+        var bodySeen = 0;
         var dmo = new MutationObserver(function () {
           if (headEl() && bodyEl()) { try { dmo.disconnect(); } catch {} }
+          if (!bodySeen && bodyEl()) { bodySeen = 1; visSync(); if (ebOn) ebScan(); if (bgOn) bgScan(); }
           watchHead();
         });
         dmo.observe(mark, { childList: true });
